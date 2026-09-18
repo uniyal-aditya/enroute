@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Enroute Stitch Comparison</title>
+<style>
+  body { font: 12px/1.5 monospace; background: #0e1726; color: #cbd5e1; padding: 12px; margin: 0; }
+  h1 { color: #fdba74; font-size: 15px; margin: 4px 0 8px; }
+  h2 { color: #93c5fd; font-size: 13px; margin: 14px 0 6px; }
+  .row { display: flex; gap: 10px; align-items: flex-start; }
+  .cell { text-align: center; }
+  .cell p { margin: 4px 0 0; color: #94a3b8; }
+  .frame-wrap { overflow: hidden; border: 2px solid #334155; background: #fff; }
+  .frame-wrap iframe { border: 0; transform-origin: 0 0; }
+  .ref { border: 2px solid #7c3aed; }
+  .ref img { display: block; width: 100%; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-weight: 700; margin-right: 6px; }
+  .ref-tag { background: #7c3aed; color: #ede9fe; }
+  .live-tag { background: #ea580c; color: #ffedd5; }
+</style>
+</head>
+<body>
+<h1>ENROUTE — Stitch Reference (left/purple) vs Live App (right/orange)</h1>
+
+<h2>1. DRIVER — Active Trip Cockpit (mobile 390px)</h2>
+<div class="row">
+  <div class="cell">
+    <span class="tag ref-tag">STITCH REF</span>
+    <div class="ref frame-wrap" style="width:193px; height:600px;">
+      <img src="/stitch-ref-driver.png" alt="driver ref" style="width:193px;" />
+    </div>
+    <p>reference 390×1626</p>
+  </div>
+  <div class="cell">
+    <span class="tag live-tag">LIVE /driver</span>
+    <div class="frame-wrap" id="driver-wrap" style="width:193px; height:600px;">
+      <iframe id="driver-frame" width="390" height="3200"></iframe>
+    </div>
+    <p>live app 390w (top 3200px)</p>
+  </div>
+</div>
+
+<h2>2. CUSTOMER — Shared Freight Marketplace (desktop 1198px)</h2>
+<div class="row">
+  <div class="cell">
+    <span class="tag ref-tag">STITCH REF</span>
+    <div class="ref frame-wrap" style="width:246px; height:560px;">
+      <img src="/stitch-ref-customer.png" alt="customer ref" style="width:246px;" />
+    </div>
+    <p>reference 1198×1600</p>
+  </div>
+  <div class="cell">
+    <span class="tag live-tag">LIVE /routes</span>
+    <div class="frame-wrap" id="routes-wrap" style="width:246px; height:560px;">
+      <iframe id="routes-frame" width="1198" height="2900"></iframe>
+    </div>
+    <p>live app 1198w (top 2900px)</p>
+  </div>
+</div>
+
+<script>
+function scaleFrame(id, wrapId) {
+  const f = document.getElementById(id);
+  const wrap = document.getElementById(wrapId);
+  const fit = () => {
+    const targetW = parseInt(wrap.style.width, 10);
+    const s = targetW / f.getAttribute('width');
+    f.style.transform = 'scale(' + s + ')';
+    f.style.width = f.getAttribute('width') + 'px';
+    f.style.height = f.getAttribute('height') + 'px';
+    wrap.style.height = Math.min(parseInt(wrap.style.height, 10) || 600, f.getAttribute('height') * s) + 'px';
+  };
+  fit();
+}
+scaleFrame('driver-frame', 'driver-wrap');
+scaleFrame('routes-frame', 'routes-wrap');
+
+// deterministic roles: driver frame = DRIVER, routes frame = CUSTOMER
+try { localStorage.setItem('enroute_guest', JSON.stringify({ name: 'Pooja Verma', role: 'DRIVER', email: 'customer@enroute.com' })); } catch (e) {}
+document.getElementById('driver-frame').src = '/driver';
+</script>
+<script>
+// routes frame needs CUSTOMER role; set after driver frame nav consumed the driver role,
+// so use a srcdoc bootstrap that sets role then redirects.
+document.getElementById('routes-frame').srcdoc = '<!doctype html><script>try{localStorage.setItem("enroute_guest",JSON.stringify({name:"Pooja Verma",role:"CUSTOMER",email:"customer@enroute.com"}))}catch(e){}location.replace("/routes");<\/script>';
+</script>
+</body>
+</html>

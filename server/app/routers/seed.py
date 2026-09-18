@@ -10,6 +10,36 @@ from app.utils.security import hash_password
 
 router = APIRouter(prefix="/api/seed", tags=["Demo Data"])
 
+# Planned departure offsets for the demo corridor list (matched by
+# origin + destination so user-created routes are never touched).
+DEMO_ROUTE_OFFSETS = {
+    ("Dehradun, Uttarakhand", "Connaught Place, New Delhi"): timedelta(days=1, hours=4),
+    ("New Delhi, Delhi", "Jaipur, Rajasthan"): timedelta(days=2, hours=2),
+    ("Haridwar, Uttarakhand", "Chandigarh"): timedelta(days=3, hours=1),
+    ("Rishikesh, Uttarakhand", "New Delhi, Delhi"): timedelta(days=4, hours=3),
+    ("Mumbai, Maharashtra", "Pune, Maharashtra"): timedelta(days=2, hours=6),
+}
+
+
+def refresh_stale_demo_departures(db: Session) -> int:
+    """Roll demo route departures forward when they fall in the past, so the
+    marketplace always shows upcoming trips. Idempotent: only touches the
+    known demo corridors and only when departure_date is already past."""
+    now = datetime.utcnow()
+    changed = 0
+    for route in db.query(RouteListing).all():
+        offset = DEMO_ROUTE_OFFSETS.get((route.origin, route.destination))
+        if offset is None:
+            continue
+        if route.departure_date < now:
+            route.departure_date = now + offset
+            if route.status != RouteStatus.ACTIVE:
+                route.status = RouteStatus.ACTIVE
+            changed += 1
+    if changed:
+        db.commit()
+    return changed
+
 
 def seed_database(db: Session):
     # Clear existing demo bookings and routes if needed, or check if already seeded
@@ -18,6 +48,14 @@ def seed_database(db: Session):
         # Check count of routes
         route_count = db.query(RouteListing).count()
         if route_count >= 5:
+            # Keep old demo databases useful: roll past departures forward.
+            refreshed = refresh_stale_demo_departures(db)
+            if refreshed:
+                return {
+                    "message": "Demo data refreshed — stale departures rolled forward",
+                    "routes_count": route_count,
+                    "routes_refreshed": refreshed,
+                }
             return {"message": "Demo data already seeded", "routes_count": route_count}
 
     # 1. Create or get Demo Driver

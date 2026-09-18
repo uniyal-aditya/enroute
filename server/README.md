@@ -35,9 +35,31 @@ Tables are auto-created on first run (SQLite file `enroute.db` appears in `serve
 ## Auth flow
 
 1. `POST /api/auth/register` — create a DRIVER or CUSTOMER account.
-2. `POST /api/auth/login` — send `username` (= email) + `password` as form data → get a JWT.
-3. Click **Authorize** in `/docs` and paste the token to test protected routes, or send
+2. `POST /api/auth/login` — JSON `{ email, password }` (or OAuth2 form) → get a JWT.
+3. `POST /api/auth/google` — Google Sign-In: send the Google `id_token` (from
+   Google Identity Services) → verified server-side, user auto-registered/logged
+   in, app JWT returned.
+4. `GET /api/auth/providers` — `{ google: true|false }` so the frontend knows
+   whether to render the Google button.
+5. Click **Authorize** in `/docs` and paste the token to test protected routes, or send
    `Authorization: Bearer <token>` manually.
+
+### Enabling Google Sign-In
+
+1. Create an OAuth 2.0 Client ID (Web application) at
+   <https://console.cloud.google.com/apis/credentials>.
+2. Authorized JavaScript origins: `http://localhost:5173` (+ your production domain).
+3. Set the same client id in **both** places:
+   - Backend `.env`: `GOOGLE_CLIENT_ID=<client-id>.apps.googleusercontent.com`
+   - Client `client/.env.local`: `VITE_GOOGLE_CLIENT_ID=<client-id>.apps.googleusercontent.com`
+4. Restart both servers. The Google button appears on `/auth` automatically.
+
+## Migration 002 (OAuth columns)
+
+`users` gains `oauth_provider`, `oauth_sub`, `avatar_url` and (for Postgres DBs
+created before they existed) the extended profile columns. SQLite dev DBs:
+just delete `enroute.db` and restart — tables are recreated. Postgres:
+`alembic upgrade head`.
 
 ## Endpoint summary
 

@@ -2,13 +2,27 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
+from app.config import settings
 from app.dependencies.database import get_db
 from app.dependencies.auth import get_current_user
-from app.models.user import User
-from app.schemas.user import UserRegister, UserLogin, UserProfileUpdate, UserOut, Token
+from app.models.user import User, UserRole
+from app.schemas.user import (
+    GoogleAuthRequest,
+    UserRegister,
+    UserLogin,
+    UserProfileUpdate,
+    UserOut,
+    Token,
+)
 from app.utils.security import hash_password, verify_password, create_access_token
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+
+
+@router.get("/providers", response_model=dict)
+def auth_providers():
+    """Tells the frontend whether Google Sign-In is configured on this server."""
+    return {"google": bool(settings.GOOGLE_CLIENT_ID)}
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
@@ -20,6 +34,12 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="An account with this email address already exists.",
+        )
+
+    if not payload.password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password is required — or continue with Google instead.",
         )
 
     user = User(
@@ -83,10 +103,16 @@ async def login(
     clean_pwd = str(password)
     user = db.query(User).filter(func.lower(User.email) == clean_email).first()
 
-    if not user or not verify_password(clean_pwd, user.password_hash):
+    if not user or not user.password_hash or not verify_password(clean_pwd, user.password_hash):
+        google_hint = bool(settings.GOOGLE_CLIENT_ID)
+        detail = (
+            "This email uses Google Sign-In. Continue with Google to log in."
+            if google_hint and user and not user.password_hash
+            else "Incorrect email or password. Please verify your credentials."
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password. Please verify your credentials.",
+            detail=detail,
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -96,6 +122,76 @@ async def login(
         token_type="bearer",
         user=UserOut.model_validate(user),
     )
+
+
+@router.post("/google", response_model=Token)
+def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
+    """Verify a Google ID token, then log the user in or register them.
+
+    The client gets the id_token from Google Identity Services (One Tap or the
+    GSI button); we verify signature/audience/expiry server-side and issue our
+    own JWT. First-time Google users are registered with role=payload.role and
+    a placeholder phone they can update from their profile.
+    """
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="Google Sign-In is not configured on this server (missing GOOGLE_CLIENT_ID).",
+        )
+
+    try:
+        from google.oauth2 import id_token as google_id_token
+        from google.auth.transport import requests as google_requests
+
+        info = google_id_token.verify_oauth2_token(
+            payload.id_token, google_requests.Request(), settings.GOOGLE_CLIENT_ID
+        )
+    except Exception as e:  # invalid signature, expired, wrong audience...
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Google token verification failed: {e}",
+        )
+
+    if info.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Google token issuer",
+        )
+    email = str(info.get("email", "")).strip().lower()
+    if not email or not info.get("email_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google account email is not verified",
+        )
+    sub = str(info.get("sub", ""))
+
+    user = db.query(User).filter(func.lower(User.email) == email).first()
+    if user is None:
+        user = User(
+            name=str(info.get("name") or email.split("@")[0])[:100],
+            email=email,
+            password_hash=None,
+            # Google accounts have no phone yet; schema requires the column.
+            phone=payload.phone or "0000000000",
+            role=UserRole.DRIVER if payload.role == UserRole.DRIVER else UserRole.CUSTOMER,
+            oauth_provider="google",
+            oauth_sub=sub or None,
+            avatar_url=info.get("picture"),
+            truck_type=payload.truck_type,
+            truck_capacity=payload.truck_capacity,
+        )
+        db.add(user)
+    else:
+        # Existing account: link Google identity if not yet linked.
+        user.oauth_provider = user.oauth_provider or "google"
+        user.oauth_sub = user.oauth_sub or (sub or None)
+        user.avatar_url = info.get("picture") or user.avatar_url
+
+    db.commit()
+    db.refresh(user)
+
+    access_token = create_access_token(data={"sub": str(user.id)})
+    return Token(access_token=access_token, token_type="bearer", user=UserOut.model_validate(user))
 
 
 @router.get("/me", response_model=UserOut)

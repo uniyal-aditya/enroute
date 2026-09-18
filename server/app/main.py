@@ -6,7 +6,8 @@ from app.database import Base, engine
 from app import models  # noqa: F401 - ensures models are registered on Base before create_all
 from app.routers import auth, listings, bookings, seed
 
-# Creates tables if they don't exist yet
+# NOTE: dev databases are managed by Alembic (001 → 002). create_all is kept
+# only as a safety net for brand-new SQLite files; it never alters tables.
 Base.metadata.create_all(bind=engine)
 
 # Auto-seed demo data on startup if fresh database

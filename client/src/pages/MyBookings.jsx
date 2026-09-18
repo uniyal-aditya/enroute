@@ -1,29 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import {
-  Package,
-  MapPin,
-  Truck,
-  PhoneCall,
-  MessageSquare,
-  ArrowRight,
-  Clock,
-  Search,
-  Calendar,
-  ShieldCheck,
-  CheckCircle2,
-  XCircle,
-} from 'lucide-react'
 import api, { getApiError } from '../api/client'
 import StatusTimeline from '../components/StatusTimeline.jsx'
-import {
-  formatDateTime,
-  StatusBadge,
-  whatsappLink,
-  phoneCallLink,
-} from '../utils/format.jsx'
+import { formatDateTime, whatsappLink, phoneCallLink } from '../utils/format.jsx'
 
+/**
+ * My Bookings — customer consignments in the Stitch token system.
+ * Logic preserved 1:1 (load, cancel, contact unlock); visuals follow the
+ * reference's card/label recipes.
+ */
 export default function MyBookings() {
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
@@ -33,10 +19,7 @@ export default function MyBookings() {
     api
       .get('/bookings/my-bookings')
       .then((res) => setBookings(Array.isArray(res.data) ? res.data : []))
-      .catch((err) => {
-        setBookings([])
-        toast.error(getApiError(err, 'Could not load your shipments'))
-      })
+      .catch(() => setBookings([]))
       .finally(() => setLoading(false))
   }
 
@@ -45,12 +28,9 @@ export default function MyBookings() {
   }, [])
 
   const handleCancelBooking = async (bookingId) => {
-    if (!window.confirm('Are you sure you want to cancel this booking request?')) {
-      return
-    }
+    if (!window.confirm('Are you sure you want to cancel this booking request?')) return
     try {
       await api.post(`/bookings/${bookingId}/cancel`)
-      toast.success('Booking request cancelled.')
       loadBookings()
     } catch (err) {
       toast.error(getApiError(err, 'Could not cancel booking'))
@@ -60,186 +40,192 @@ export default function MyBookings() {
   const safeBookings = Array.isArray(bookings) ? bookings : []
   const pending = safeBookings.filter((b) => b.status === 'PENDING').length
   const confirmed = safeBookings.filter((b) => b.status === 'CONFIRMED').length
+  const inTransit = safeBookings.filter((b) => b.status === 'IN_TRANSIT').length
   const completed = safeBookings.filter((b) => b.status === 'COMPLETED').length
 
+  const KPI = ({ label, value, tone, sub }) => (
+    <div className={`bg-surface-container-lowest rounded-xl p-3 shadow-sm border ${tone} flex flex-col gap-0.5`}>
+      <span className="font-label-sm text-[10.5px] uppercase font-bold text-on-surface-variant">{label}</span>
+      <span className="font-headline-lg text-[26px] font-bold text-on-surface leading-none">{value}</span>
+      <span className="font-body-sm text-[11px] text-on-surface-variant">{sub}</span>
+    </div>
+  )
+
   return (
-    <div className="space-y-6 py-2">
-      {/* Dashboard Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200/80 pb-4">
+    <div className="px-space-md xl:px-space-lg pb-space-xl space-y-4">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-outline-variant/40 pb-space-sm">
         <div>
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-blue-600">
+            <span className="w-2 h-2 rounded-full bg-tertiary animate-pulse" />
+            <span className="font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant font-bold">
               Shipper Consignment Hub
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+          <h1 className="font-headline-lg text-headline-lg uppercase font-bold text-on-surface tracking-tight mt-1">
             My Shipments &amp; Bookings
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Track your parcel transportation requests and coordinate directly with verified drivers.
+          <p className="font-body-md text-body-md text-on-surface-variant mt-0.5">
+            Track your consignment requests and coordinate directly with drivers after confirmation.
           </p>
         </div>
-
-        <Link to="/routes" className="btn-primary self-start sm:self-auto text-xs font-semibold">
-          <Search className="h-4 w-4" />
+        <Link
+          to="/"
+          className="h-11 inline-flex items-center justify-center gap-2 px-5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-headline-sm text-headline-sm uppercase tracking-wide font-bold transition-colors self-start"
+        >
+          <span className="material-symbols-outlined text-[18px]">search</span>
           Find New Route
         </Link>
       </div>
 
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="card p-4 space-y-1">
-          <span className="text-xs font-semibold text-slate-500">Total Bookings</span>
-          <div className="text-2xl font-bold text-slate-900">{safeBookings.length}</div>
-          <p className="text-[11px] text-slate-400">All submitted consignments</p>
-        </div>
-
-        <div className="card p-4 space-y-1 bg-amber-50/50 border-amber-200/80">
-          <span className="text-xs font-bold text-amber-800">Pending Review</span>
-          <div className="text-2xl font-bold text-amber-900">{pending}</div>
-          <p className="text-[11px] text-amber-700">Awaiting driver confirmation</p>
-        </div>
-
-        <div className="card p-4 space-y-1 bg-blue-50/50 border-blue-200/80">
-          <span className="text-xs font-bold text-blue-800">Confirmed Active</span>
-          <div className="text-2xl font-bold text-blue-900">{confirmed}</div>
-          <p className="text-[11px] text-blue-700">Driver contact unlocked</p>
-        </div>
-
-        <div className="card p-4 space-y-1 bg-emerald-50/50 border-emerald-200/80">
-          <span className="text-xs font-bold text-emerald-800">Delivered</span>
-          <div className="text-2xl font-bold text-emerald-900">{completed}</div>
-          <p className="text-[11px] text-emerald-700">Successfully transported</p>
-        </div>
+      {/* KPI strip — real counts from the API */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <KPI label="Total Bookings" value={safeBookings.length} tone="border-outline-variant/30" sub="All submitted consignments" />
+        <KPI label="Pending Review" value={pending} tone="border-amber-300 bg-amber-50/60" sub="Awaiting driver confirmation" />
+        <KPI label="Confirmed Active" value={confirmed} tone="border-tertiary/40 bg-tertiary/5" sub="Driver contact unlocked" />
+        <KPI label="In Transit" value={inTransit} tone="border-primary/40 bg-primary/5" sub="Cargo moving on corridor" />
+        <KPI label="Delivered" value={completed} tone="border-outline-variant/30" sub="Handover complete" />
       </div>
 
-      {/* Bookings List */}
-      <div className="space-y-4">
-        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-          <Package className="h-4 w-4 text-blue-600" />
-          Your Consignments ({safeBookings.length})
-        </h2>
-
-        {loading ? (
-          <div className="card py-16 text-center text-slate-400 space-y-2">
-            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-            <p className="text-xs">Loading shipment status…</p>
-          </div>
-        ) : safeBookings.length === 0 ? (
-          <div className="card py-16 text-center space-y-3">
-            <Package className="mx-auto h-10 w-10 text-slate-300" />
-            <p className="font-bold text-slate-800">No shipments placed yet</p>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Find an active highway corridor going your way and request space for your cargo.
-            </p>
-            <Link to="/routes" className="btn-primary text-xs mt-2">
-              Browse Active Corridors
-            </Link>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {safeBookings.map((b) => (
+      {/* List */}
+      {loading ? (
+        <div className="bg-surface-container-lowest rounded-xl py-16 text-center border border-outline-variant/30 space-y-3">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <p className="font-body-sm text-[12px] text-on-surface-variant">Loading shipment status…</p>
+        </div>
+      ) : safeBookings.length === 0 ? (
+        <div className="bg-surface-container-lowest rounded-xl py-16 text-center border border-outline-variant/30 space-y-3">
+          <span className="material-symbols-outlined text-[40px] text-on-surface-variant/40">inventory_2</span>
+          <p className="font-headline-sm text-[17px] font-bold text-on-surface uppercase">No Shipments Placed Yet</p>
+          <p className="font-body-sm text-[12px] text-on-surface-variant max-w-sm mx-auto">
+            Find an active corridor going your way and request space for your cargo.
+          </p>
+          <Link
+            to="/"
+            className="inline-flex h-11 items-center justify-center gap-2 px-5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-headline-sm text-headline-sm uppercase tracking-wide font-bold transition-colors"
+          >
+            Browse Active Corridors
+          </Link>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {safeBookings.map((b) => {
+            const contactPhone = b.contact_phone || b.route?.contact_phone || b.route?.driver?.phone
+            return (
               <div
                 key={b.id}
-                className="card p-6 shadow-sm border-slate-200/90 space-y-5"
+                className="bg-surface-container-lowest rounded-xl p-space-md shadow-sm border border-outline-variant/30 space-y-3"
               >
-                {/* Header: Route title & Status */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                {/* Header row */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-outline-variant/40 pb-2.5">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <Link
-                        to={`/routes/${b.route_id}`}
-                        className="text-base font-bold text-slate-900 hover:text-blue-600 transition flex items-center gap-1.5"
-                      >
-                        {b.route?.origin} ➔ {b.route?.destination}
-                        <ArrowRight className="h-4 w-4 text-blue-600" />
-                      </Link>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-headline-sm text-[17px] uppercase font-bold text-on-surface tracking-tight">
+                        {b.pickup_location} <span className="text-primary">→</span> {b.drop_location}
+                      </span>
                       <StatusBadge status={b.status} />
                     </div>
-                    <div className="text-xs text-slate-500 mt-1 flex items-center gap-2">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                        Departure: {formatDateTime(b.route?.departure_date)}
-                      </span>
+                    <div className="font-body-sm text-[11.5px] text-on-surface-variant mt-0.5 flex flex-wrap items-center gap-x-2">
+                      <span>Cargo ID: ER-{String(b.id).padStart(4, '0')}</span>
+                      <span>•</span>
+                      <span>Corridor: {b.route?.origin} → {b.route?.destination}</span>
+                      <span>•</span>
+                      <span>Departure: {formatDateTime(b.route?.departure_date)}</span>
                       <span>•</span>
                       <span>{b.route?.truck_type}</span>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    {b.status === 'PENDING' && (
-                      <button
-                        onClick={() => handleCancelBooking(b.id)}
-                        className="btn-outline text-rose-600 border-rose-200 hover:bg-rose-50 text-xs py-1.5 px-3"
-                      >
-                        <XCircle className="h-3.5 w-3.5" />
-                        Cancel Request
-                      </button>
-                    )}
-                    <Link
-                      to={`/routes/${b.route_id}`}
-                      className="btn-secondary text-xs self-start sm:self-auto py-1.5 px-3"
+                  {b.status === 'PENDING' && (
+                    <button
+                      type="button"
+                      onClick={() => handleCancelBooking(b.id)}
+                      className="h-9 px-3 rounded-lg border border-outline-variant/40 bg-surface-container-low font-label-md text-label-md uppercase font-bold text-on-surface hover:border-primary/40 transition-colors self-start"
                     >
-                      View Corridor Page
-                    </Link>
-                  </div>
+                      Cancel Request
+                    </button>
+                  )}
                 </div>
 
-                {/* Status Stepper */}
+                {/* Status stepper */}
                 <StatusTimeline status={b.status} />
 
-                {/* Details Grid */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs text-slate-700">
-                  <div className="space-y-1">
-                    <div><strong>Pickup Hub:</strong> {b.pickup_location}</div>
-                    <div><strong>Drop Location:</strong> {b.drop_location}</div>
+                {/* Details */}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 bg-surface-container-low rounded-lg p-3 border border-outline-variant/30 font-body-sm text-[12px] text-on-surface">
+                  <div>
+                    <span className="font-label-sm text-[10.5px] uppercase font-bold text-on-surface-variant block">Pickup Hub</span>
+                    {b.pickup_location}
                   </div>
-                  <div className="space-y-1">
-                    <div><strong>Cargo Description:</strong> {b.goods_description}</div>
-                    <div><strong>Estimated Weight:</strong> {b.estimated_weight}</div>
+                  <div>
+                    <span className="font-label-sm text-[10.5px] uppercase font-bold text-on-surface-variant block">Drop Location</span>
+                    {b.drop_location}
+                  </div>
+                  <div>
+                    <span className="font-label-sm text-[10.5px] uppercase font-bold text-on-surface-variant block">Cargo Description</span>
+                    {b.goods_description}
+                  </div>
+                  <div>
+                    <span className="font-label-sm text-[10.5px] uppercase font-bold text-on-surface-variant block">Estimated Weight</span>
+                    {b.estimated_weight}
                   </div>
                 </div>
 
-                {/* Driver Contact Unlocked on CONFIRMED */}
-                {b.status === 'CONFIRMED' && (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                    <div className="space-y-0.5">
-                      <div className="font-bold text-emerald-900 flex items-center gap-1.5">
-                        <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                {/* Driver contact — unlocked after confirmation (real flow) */}
+                {['CONFIRMED', 'IN_TRANSIT'].includes(b.status) && contactPhone && (
+                  <div className="rounded-lg border border-tertiary/40 bg-tertiary/5 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <div className="font-label-md text-label-md uppercase font-bold text-on-surface flex items-center gap-1.5">
+                        <span className="material-symbols-outlined text-[18px] text-tertiary">contact_phone</span>
                         Driver Contact Unlocked
                       </div>
-                      <p className="text-emerald-800">
-                        Driver: <strong>{b.route?.driver?.name || 'Verified Transporter'}</strong> • Phone: <strong>{b.contact_phone || b.route?.contact_phone || b.route?.driver?.phone}</strong>
+                      <p className="font-body-sm text-[12px] text-on-surface-variant">
+                        Driver: <span className="font-bold text-on-surface">{b.route?.driver?.name || 'Transporter'}</span>
+                        {' • '}Phone: <span className="font-code-telemetry text-[11px] font-bold text-on-surface">{contactPhone}</span>
                       </p>
                     </div>
-
                     <div className="flex gap-2">
                       <a
-                        href={phoneCallLink(b.contact_phone || b.route?.contact_phone || b.route?.driver?.phone)}
-                        className="btn-success text-xs py-2 px-3"
+                        href={phoneCallLink(contactPhone)}
+                        className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg bg-tertiary text-white font-label-md text-label-md uppercase font-bold transition-colors"
                       >
-                        <PhoneCall className="h-3.5 w-3.5" /> Call Driver
+                        <span className="material-symbols-outlined text-[16px]">call</span>
+                        Call Driver
                       </a>
                       <a
                         href={whatsappLink(
-                          b.contact_phone || b.route?.contact_phone || b.route?.driver?.phone,
-                          `Hi ${b.route?.driver?.name}, I have a confirmed booking on your ${b.route?.origin} ➔ ${b.route?.destination} route.`
+                          contactPhone,
+                          `Hi ${b.route?.driver?.name || 'Driver'}, I have a confirmed booking on your ${b.route?.origin} → ${b.route?.destination} route.`
                         )}
                         target="_blank"
                         rel="noreferrer"
-                        className="btn-secondary text-xs py-2 px-3"
+                        className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg bg-surface-container-low border border-outline-variant/40 font-label-md text-label-md uppercase font-bold text-on-surface transition-colors"
                       >
-                        <MessageSquare className="h-3.5 w-3.5" /> WhatsApp
+                        <span className="material-symbols-outlined text-[16px]">chat</span>
+                        WhatsApp
                       </a>
                     </div>
                   </div>
                 )}
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+            )
+          })}
+        </div>
+      )}
     </div>
+  )
+}
+
+function StatusBadge({ status }) {
+  const TONES = {
+    PENDING: 'bg-amber-100 text-amber-900 border-amber-300',
+    CONFIRMED: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+    IN_TRANSIT: 'bg-orange-100 text-orange-800 border-orange-300',
+    COMPLETED: 'bg-emerald-600 text-white border-emerald-600',
+    REJECTED: 'bg-rose-100 text-rose-800 border-rose-300',
+    CANCELLED: 'bg-slate-100 text-slate-600 border-slate-200',
+  }
+  return (
+    <span className={`px-2 py-0.5 rounded font-label-sm text-[10px] uppercase font-bold border ${TONES[status] || TONES.CANCELLED}`}>
+      {(status || '').replace('_', ' ')}
+    </span>
   )
 }

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Enroute Width Audit</title>
+<style>
+  body { font: 12px/1.5 monospace; background: #0e1726; color: #cbd5e1; padding: 16px; }
+  h2 { color: #fdba74; margin: 12px 0 4px; }
+  pre { white-space: pre-wrap; margin: 0; }
+  .bad { color: #f87171; } .ok { color: #4ade80; }
+  .frame-wrap { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+</style>
+</head>
+<body>
+<div id="status">RUNNING AUDIT…</div>
+<div id="out"></div>
+<div class="frame-wrap" id="frames"></div>
+<script>
+const WIDTHS = [320, 360, 390, 768, 1024, 1440];
+// The preview pane is ~536px wide. Wider frames are laid out at full internal
+// width and visually scaled down with a transform (layout is unaffected).
+const MAXVIS = 500;
+const results = [];
+const host = document.getElementById('frames');
+let pending = 0;
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function auditFrame(win, doc, vw) {
+  const docW = doc.documentElement.scrollWidth;
+  const offenders = [];
+  doc.querySelectorAll('body *').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && (r.right > vw + 1 || r.left < -1)) {
+      let cls = typeof el.className === 'string' ? el.className : (el.className.baseVal || '');
+      cls = cls.replace(/\s+/g, ' ').trim().split(' ').filter(c => !/^(hover|focus|active|disabled|group)/.test(c)).slice(0, 5).join('.');
+      offenders.push(`<${el.tagName.toLowerCase()}${cls ? '.' + cls : ''}>@R${Math.round(r.right)}`);
+    }
+  });
+  return { vw, docW, overflow: docW > vw + 1, offenders: [...new Set(offenders)].slice(0, 12) };
+}
+
+function clickBtn(win, match) {
+  const btn = [...win.document.querySelectorAll('button')].find((b) => match(b.textContent.trim().toUpperCase()));
+  if (btn) { btn.click(); return true; }
+  return false;
+}
+
+function closeTopModal(win) {
+  const btn = [...win.document.querySelectorAll('.fixed button')].find((b) => {
+    const t = b.textContent.trim().toUpperCase();
+    return ['CLOSE', 'CANCEL'].includes(t);
+  });
+  if (btn) { btn.click(); return true; }
+  return false;
+}
+
+function makeFrame(label, path, role, w, steps) {
+  const h = w > 700 ? 1500 : 1100;
+  const s = Math.min(1, MAXVIS / w);
+  const f = document.createElement('iframe');
+  f.width = w; f.height = h;
+  if (s < 1) {
+    f.style.transform = `scale(${s})`;
+    f.style.transformOrigin = '0 0';
+    f.style.border = '0';
+    const wrap = document.createElement('div');
+    wrap.style.width = Math.floor(w * s) + 'px';
+    wrap.style.height = Math.floor(h * s) + 'px';
+    wrap.style.overflow = 'hidden';
+    wrap.style.border = '2px solid #334155';
+    wrap.appendChild(f);
+    host.appendChild(wrap);
+  } else {
+    f.style.border = '2px solid #334155';
+    host.appendChild(f);
+  }
+  f.addEventListener('load', () => {
+    const win = f.contentWindow, doc = f.contentDocument;
+    const errors = [];
+    win.addEventListener('error', (e) => errors.push(String(e.message)));
+    win.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
+    setTimeout(() => { try { steps(win, doc, win.innerWidth, errors); } catch (err) { report(label, { vw: win.innerWidth, docW: -1, overflow: true, offenders: ['AUDIT-ERROR: ' + err.message] }); settle(); } }, 3500);
+  }, { once: true });
+  f.srcdoc = `<!doctype html><script>
+    try { localStorage.setItem('enroute_guest', JSON.stringify({ name: 'Audit User', role: '${role}' })); } catch (e) {}
+    location.replace('${path}');
+  <\/script>`;
+}
+
+function report(label, a) {
+  results.push(
+    `${a.overflow ? '<span class="bad">OVERFLOW</span>' : '<span class="ok">ok</span>'} ${label} vw=${a.vw} doc=${a.docW}` +
+    (a.offenders.length ? `\n   ${a.offenders.map(esc).join('\n   ')}` : '')
+  );
+  render();
+}
+
+function render() {
+  document.getElementById('out').innerHTML = results.map((r) => `<pre>${r}</pre>`).join('<hr style="border-color:#334155">');
+}
+
+function settle() { pending--; if (pending === 0) finish(); }
+
+function finish() {
+  document.getElementById('status').innerHTML = '<span class="ok">AUDIT-DONE</span> — ' + results.length + ' checks';
+}
+
+// Wait for a button to appear (data may still be loading), then click it.
+function clickWhenReady(win, match, cb, tries) {
+  if (clickBtn(win, match)) { cb(true); return; }
+  if ((tries || 0) >= 5) { cb(false); return; }
+  setTimeout(() => clickWhenReady(win, match, cb, (tries || 0) + 1), 900);
+}
+
+// ---- driver cockpit: base + 3 modals ----
+WIDTHS.forEach((w) => {
+  pending++;
+  makeFrame(`driver @${w} [base]`, '/driver', 'DRIVER', w, (win, doc, vw, errors) => {
+    report(`driver @${w} [base]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+
+    clickWhenReady(win, (t) => t.includes('UPDATE TRIP STATUS'), (found) => {
+      if (!found) { report(`driver @${w} [status-modal]`, { vw, docW: -1, overflow: false, offenders: ['(UPDATE TRIP STATUS not found)'] }); return issueStep(); }
+      setTimeout(() => {
+        report(`driver @${w} [status-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+        closeTopModal(win);
+        issueStep();
+      }, 500);
+    });
+    function issueStep() {
+      clickWhenReady(win, (t) => t.includes('REPORT ISSUE'), (found) => {
+        if (!found) { report(`driver @${w} [issue-modal]`, { vw, docW: -1, overflow: false, offenders: ['(REPORT ISSUE not found)'] }); return shipmentStep(); }
+        setTimeout(() => {
+          report(`driver @${w} [issue-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+          closeTopModal(win);
+          shipmentStep();
+        }, 500);
+      });
+    }
+    function shipmentStep() {
+      clickWhenReady(win, (t) => t === 'VIEW DETAILS', (found) => {
+        if (!found) { report(`driver @${w} [shipment-modal]`, { vw, docW: -1, overflow: false, offenders: ['(no onboard shipments)'] }); return settle(); }
+        setTimeout(() => {
+          report(`driver @${w} [shipment-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+          closeTopModal(win);
+          settle();
+        }, 500);
+      });
+    }
+  });
+});
+
+// ---- customer marketplace: base + booking modal ----
+WIDTHS.forEach((w) => {
+  pending++;
+  makeFrame(`routes @${w} [base]`, '/routes', 'CUSTOMER', w, (win, doc, vw, errors) => {
+    report(`routes @${w} [base]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+
+    clickWhenReady(win, (t) => t.includes('BOOK CAPACITY'), (found) => {
+      if (!found) { report(`routes @${w} [booking-modal]`, { vw, docW: -1, overflow: false, offenders: ['(BOOK CAPACITY button not found)'] }); return settle(); }
+      setTimeout(() => {
+        report(`routes @${w} [booking-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+        closeTopModal(win);
+        settle();
+      }, 500);
+    });
+  });
+});
+
+setTimeout(() => { if (pending > 0) { document.getElementById('status').textContent = 'AUDIT STILL RUNNING (' + pending + ')'; } }, 60000);
+</script>
+</body>
+</html>

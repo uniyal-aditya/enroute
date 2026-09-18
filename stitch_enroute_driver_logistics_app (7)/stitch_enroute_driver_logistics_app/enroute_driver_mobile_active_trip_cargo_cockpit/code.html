@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+
+<html lang="en" style=""><head></head><body class="bg-[#f8fafc] font-body-md text-on-surface antialiased selection:bg-orange-100 selection:text-orange-900 min-h-screen pb-28"><svg aria-hidden="true" class="inline-defs-container" style="position:absolute;width:0;height:0;overflow:hidden"></svg>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>ENROUTE Driver - Active Trip Cockpit</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          "primary": "#ea580c",
+          "primary-container": "#cc4900",
+          "primary-fixed": "#ffdbce",
+          "on-primary": "#ffffff",
+          "secondary": "#2563eb",
+          "secondary-container": "#1d4ed8",
+          "tertiary": "#16a34a",
+          "tertiary-container": "#00873a",
+          "surface": "#faf8ff",
+          "surface-container-lowest": "#ffffff",
+          "surface-container-low": "#f1f5f9",
+          "surface-container": "#eaedff",
+          "surface-container-high": "#e2e8f0",
+          "on-surface": "#0f172a",
+          "on-surface-variant": "#475569",
+          "outline": "#cbd5e1",
+          "outline-variant": "#e2e8f0"
+        },
+        fontFamily: {
+          "display": ["Barlow Condensed"],
+          "headline-lg": ["Barlow Condensed"],
+          "headline-md": ["Barlow Condensed"],
+          "headline-sm": ["Barlow Condensed"],
+          "label-lg": ["Barlow Condensed"],
+          "label-md": ["Barlow Condensed"],
+          "label-sm": ["Barlow Condensed"],
+          "body-lg": ["IBM Plex Sans"],
+          "body-md": ["IBM Plex Sans"],
+          "body-sm": ["IBM Plex Sans"],
+          "code-telemetry": ["IBM Plex Sans"]
+        }
+      }
+    }
+  };
+</script>
+<style>
+  @layer base {
+    html, body { margin: 0; padding: 0; }
+    body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  }
+  ::-webkit-scrollbar { display: none; }
+  * { -ms-overflow-style: none; scrollbar-width: none; }
+  @keyframes pulse-ring {
+    0% { transform: scale(0.95); opacity: 0.8; }
+    50% { transform: scale(1.3); opacity: 0.2; }
+    100% { transform: scale(0.95); opacity: 0.8; }
+  }
+  .pulse-truck-ring {
+    animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+</style>
+<!-- 2. DRIVER HEADER BAR -->
+<header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
+<div class="px-4 py-3 flex items-center justify-between gap-3 max-w-md mx-auto">
+<!-- Brand + Driver Pill -->
+<div class="flex items-center gap-2">
+<div class="w-9 h-9 rounded-lg bg-orange-600 flex items-center justify-center shadow-xs shrink-0 text-white">
+<span class="material-symbols-outlined text-[22px]">local_shipping</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-md text-[19px] tracking-wider text-slate-900 uppercase font-bold leading-none">ENROUTE</span>
+<span class="px-1.5 py-0.5 rounded bg-slate-900 text-white font-label-sm text-[10px] uppercase font-bold tracking-wider leading-none">DRIVER</span>
+</div>
+<span class="font-label-sm text-[9.5px] text-slate-500 uppercase tracking-wider font-semibold leading-tight mt-0.5">TRIP COCKPIT • NH-27</span>
+</div>
+</div>
+<!-- Driver Identity & Live Status Indicator -->
+<div class="flex items-center gap-2.5 shrink-0">
+<div class="flex items-center gap-2 bg-slate-100/90 hover:bg-slate-200/80 px-2 py-1.5 rounded-lg border border-slate-200 transition-colors">
+<div class="relative w-8 h-8 rounded-full overflow-hidden border border-slate-300 shrink-0">
+<img alt="Driver Rajeshwar Singh" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBQtyHl8djqVtekb_LMqP7SaZrkMdLZ8MHRkxksn4OsT9t5kUOAkAQWrl_RPtbd23JjGNX8WbXWQ2pjq90v9EemGj5acIPj2QZaY0HEEjNfOKwiuj3Ftl9u0TxmcPwT5wwQld6Nv1Jgk7zlLGn7pNttyZWbLNXlJnQHNP50mrmSkFgv8CQfZv3_23bV2abvUWiP5Os8bLJkj0Hb8e1cMJlOgYlRKg6hTcV43MTgttFD7jJ_6LsPT4nvcQ"/>
+<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-2 ring-white"></span>
+</div>
+<div class="flex flex-col text-left pr-0.5">
+<span class="font-headline-sm text-[13px] font-bold text-slate-900 leading-tight">Rajeshwar S.</span>
+<span class="font-label-sm text-[9.5px] text-emerald-700 font-bold uppercase tracking-wider flex items-center gap-0.5 leading-none mt-0.5">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-ping"></span> ONLINE
+          </span>
+</div>
+</div>
+<!-- Notification Bell -->
+<button aria-label="Trip notifications" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-slate-700 relative cursor-pointer active:scale-95 transition-all" onclick="showToast('Alerts: 1 route rain slowdown on NH-27', 'warning')" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-orange-600"></span>
+</button>
+</div>
+</div>
+</header>
+<!-- MAIN COCKPIT BODY -->
+<main class="px-4 pt-3 flex flex-col gap-3.5 max-w-md mx-auto">
+<!-- 3. TODAY'S ROUTE HERO CARD -->
+<section class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col gap-3">
+<!-- Header with live status pill -->
+<div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-orange-600 text-[20px]">navigation</span>
+<h1 class="font-headline-sm text-[17px] uppercase font-bold text-slate-900 tracking-tight leading-none">Today's Route</h1>
+</div>
+<div class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-label-md text-[11px] font-bold uppercase flex items-center gap-1.5 border border-emerald-300">
+<span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span> ON THE WAY
+      </div>
+</div>
+<!-- Milestones Flow -->
+<div class="bg-slate-50 rounded-xl p-3 border border-slate-200 flex flex-col gap-2">
+<div class="flex items-center justify-between text-[13px]">
+<!-- Origin -->
+<div class="flex flex-col">
+<span class="font-label-sm text-[10px] text-slate-500 uppercase font-bold tracking-wider">Origin</span>
+<span class="font-headline-sm text-[16px] font-bold text-slate-900 uppercase leading-tight">Delhi</span>
+<span class="font-code-telemetry text-[11px] text-slate-600 font-medium">Started 04:00 AM</span>
+</div>
+<span class="material-symbols-outlined text-slate-400 text-[18px]">trending_flat</span>
+<!-- Next Stop -->
+<div class="flex flex-col items-center text-center px-1">
+<span class="font-label-sm text-[10px] text-orange-700 uppercase font-bold tracking-wider bg-orange-100 px-1.5 py-0.2 rounded border border-orange-200">Next Drop</span>
+<span class="font-headline-sm text-[16px] font-bold text-orange-800 uppercase leading-tight">Siliguri</span>
+<span class="font-code-telemetry text-[11px] text-orange-950 font-bold">~6:40 PM ETA</span>
+</div>
+<span class="material-symbols-outlined text-slate-400 text-[18px]">trending_flat</span>
+<!-- Terminus -->
+<div class="flex flex-col items-end text-right">
+<span class="font-label-sm text-[10px] text-slate-500 uppercase font-bold tracking-wider">Final</span>
+<span class="font-headline-sm text-[16px] font-bold text-slate-900 uppercase leading-tight">Guwahati</span>
+<span class="font-code-telemetry text-[11px] text-slate-600 font-medium">Wed 05:30 AM</span>
+</div>
+</div>
+<!-- High-visibility Progress bar -->
+<div class="flex flex-col gap-1.5 pt-2 border-t border-slate-200">
+<div class="flex items-center justify-between text-[11.5px] font-medium">
+<span class="text-slate-700 font-code-telemetry"><strong class="text-slate-900 font-bold">1,125 km</strong> / 1,940 km completed</span>
+<span class="font-label-md text-emerald-700 font-bold uppercase tracking-wider text-[12px]">58% COMPLETE</span>
+</div>
+<div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden p-0.5">
+<div class="h-full bg-emerald-600 rounded-full transition-all duration-500 relative" style="width: 58%;">
+<div class="absolute inset-0 bg-white/20 animate-pulse"></div>
+</div>
+</div>
+</div>
+<!-- Next Milestone Strip -->
+<div class="flex items-center justify-between pt-1 text-[12px] text-slate-700 bg-white rounded-lg px-2.5 py-1.5 border border-slate-200">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-blue-600 text-[17px]">signpost</span>
+<span class="">Next Milestone: <strong class="text-slate-900">Siliguri Bypass</strong></span>
+</div>
+<span class="font-code-telemetry font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">148 KM AWAY</span>
+</div>
+</div>
+<!-- Key Trip Telemetry Grid (Glanceable outdoor metrics) -->
+<div class="grid grid-cols-3 gap-2">
+<div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-center">
+<span class="font-label-sm text-[10px] uppercase text-slate-500 font-bold block">Total Distance</span>
+<span class="font-headline-sm text-[17px] font-bold text-slate-900 block mt-0.5">1,940 KM</span>
+</div>
+<div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-center">
+<span class="font-label-sm text-[10px] uppercase text-slate-500 font-bold block">Est. Trip Time</span>
+<span class="font-headline-sm text-[17px] font-bold text-slate-900 block mt-0.5">~34 HR</span>
+</div>
+<div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-center">
+<span class="font-label-sm text-[10px] uppercase text-slate-500 font-bold block">Current Speed</span>
+<span class="font-headline-sm text-[17px] font-bold text-emerald-700 block mt-0.5">58 KM/H</span>
+</div>
+</div>
+</section>
+<!-- 4. OPERATIONAL ROUTE MAP CONTAINER -->
+<section class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 flex flex-col gap-2.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-blue-600 text-[19px]">map</span>
+<h2 class="font-headline-sm text-[15px] uppercase text-slate-900 font-bold tracking-tight">Active Route Map (NH-27)</h2>
+</div>
+<span class="font-code-telemetry text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">Route Updated</span>
+</div>
+<!-- High-contrast vector operational map canvas -->
+<div class="w-full h-44 rounded-lg bg-[#0f172a] relative overflow-hidden flex flex-col justify-between p-2.5 border border-slate-700" id="route-map-viewport">
+<!-- Grid backdrop styling -->
+<div class="absolute inset-0 opacity-15 bg-[radial-gradient(#38bdf8_1px,transparent_1px)] [background-size:16px_16px]"></div>
+<svg class="absolute inset-0 w-full h-full" preserveaspectratio="xMidYMid meet" viewbox="0 0 380 160">
+<defs>
+<lineargradient id="routePassedGrad" x1="0%" x2="100%" y1="0%" y2="0%">
+<stop offset="0%" stop-color="#3b82f6"></stop>
+<stop offset="100%" stop-color="#10b981"></stop>
+</lineargradient>
+<lineargradient id="routeRemainingGrad" x1="0%" x2="100%" y1="0%" y2="0%">
+<stop offset="0%" stop-color="#f59e0b"></stop>
+<stop offset="100%" stop-color="#f97316"></stop>
+</lineargradient>
+</defs>
+<!-- Passed Route -->
+<path d="M 35 110 C 95 105, 140 85, 205 75" fill="none" stroke="url(#routePassedGrad)" stroke-linecap="round" stroke-width="4"></path>
+<!-- Remaining Route -->
+<path d="M 205 75 C 245 70, 290 85, 345 55" fill="none" stroke="url(#routeRemainingGrad)" stroke-dasharray="5 4" stroke-linecap="round" stroke-width="3.5"></path>
+<!-- Origin: Delhi -->
+<g>
+<circle cx="35" cy="110" fill="#3b82f6" r="4.5"></circle>
+<text fill="#93c5fd" font-family="IBM Plex Sans" font-size="9" font-weight="700" x="18" y="130">Delhi [Origin]</text>
+</g>
+<!-- Slowdown alert zone near Siliguri -->
+<g>
+<circle cx="280" cy="80" fill="#f59e0b" opacity="0.25" r="14"></circle>
+<circle cx="280" cy="80" fill="#f59e0b" r="4"></circle>
+<text fill="#fcd34d" font-family="IBM Plex Sans" font-size="8.5" font-weight="700" x="255" y="103">⚠ Siliguri (Rain)</text>
+</g>
+<!-- Terminus: Guwahati -->
+<g>
+<circle cx="345" cy="55" fill="#10b981" r="5"></circle>
+<text fill="#86efac" font-family="IBM Plex Sans" font-size="9" font-weight="700" x="298" y="45">Guwahati [Terminus]</text>
+</g>
+<!-- Current Location Truck Pin (with pulsing radar ring) -->
+<g id="truck-map-pin">
+<circle class="pulse-truck-ring" cx="205" cy="75" fill="#f97316" opacity="0.4" r="15"></circle>
+<circle cx="205" cy="75" fill="#ffffff" r="7"></circle>
+<circle cx="205" cy="75" fill="#ea580c" r="5"></circle>
+<rect fill="#ea580c" height="15" rx="3" width="70" x="170" y="48"></rect>
+<text fill="#ffffff" font-family="Barlow Condensed" font-size="9.5" font-weight="700" text-anchor="middle" x="205" y="59">YOU ARE HERE</text>
+</g>
+</svg>
+<!-- Map live telemetry overlays -->
+<div class="relative z-10 flex items-center justify-between text-[10.5px]">
+<span class="bg-slate-900/90 text-white font-mono px-2 py-0.5 rounded border border-slate-700 flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> NH-27 Eastbound
+        </span>
+<span class="bg-slate-900/90 text-amber-300 font-bold px-2 py-0.5 rounded border border-amber-500/40 flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">cloudy_snowing</span> RAIN SLOWDOWN 148 KM AHEAD
+        </span>
+</div>
+<div class="relative z-10 flex items-center justify-between text-[11px] text-slate-300">
+<span class="text-slate-400">Purnia - Kishanganj Corridor</span>
+</div>
+</div>
+<!-- Map Operational Controls -->
+<div class="grid grid-cols-2 gap-2 pt-0.5">
+<button class="h-10 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 active:scale-98 text-slate-800 font-label-md text-[11.5px] uppercase font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer" onclick="window.centerOnTruck()" type="button">
+<span class="material-symbols-outlined text-[17px] text-blue-600">my_location</span>
+<span class="">Center On Truck</span>
+</button>
+<button class="h-10 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 active:scale-98 text-slate-800 font-label-md text-[11.5px] uppercase font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer" id="btn-toggle-map" onclick="window.toggleMapExpand()" type="button">
+<span class="material-symbols-outlined text-[17px] text-orange-600" id="map-expand-icon">aspect_ratio</span>
+<span class="" id="map-expand-label">Expand Map</span>
+</button>
+</div>
+</section>
+<!-- 5. AVAILABLE CARGO CAPACITY CARD -->
+<section class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 flex flex-col gap-2.5">
+<div class="flex items-center justify-between border-b border-slate-100 pb-2">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-orange-600 text-[19px]">inventory_2</span>
+<h3 class="font-headline-sm text-[15px] uppercase text-slate-900 font-bold tracking-tight">Truck Capacity</h3>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 font-label-sm text-[10.5px] uppercase font-bold border border-orange-200">
+        Tata 16-Wheeler
+      </span>
+</div>
+<!-- Gauge & Bar Split -->
+<div class="flex flex-col gap-2">
+<div class="flex items-baseline justify-between">
+<div>
+<span class="font-headline-lg text-[22px] font-bold text-orange-600 leading-none">2.4 TONS</span>
+<span class="font-label-md text-[12px] font-bold text-slate-700 uppercase ml-1">Available Space</span>
+</div>
+<span class="font-code-telemetry text-[12px] text-slate-500 font-medium">8.0 Tons Total Capacity</span>
+</div>
+<!-- Capacity Split Bar -->
+<div class="w-full h-4 bg-slate-100 rounded-lg overflow-hidden flex border border-slate-200 p-0.5">
+<!-- Loaded 70% (5.6T) -->
+<div class="h-full bg-slate-800 rounded-l-md flex items-center justify-center text-[9.5px] font-bold text-white tracking-wider font-code-telemetry" style="width: 70%;">
+          LOADED (5.6T)
+        </div>
+<!-- Available 30% (2.4T) -->
+<div class="h-full bg-orange-500 rounded-r-md flex items-center justify-center text-[9.5px] font-bold text-white tracking-wider font-code-telemetry" style="width: 30%;">
+          FREE (2.4T)
+        </div>
+</div>
+<div class="flex items-center justify-between text-[11px] text-slate-600 px-0.5">
+<span class="flex items-center gap-1">
+<span class="w-2 h-2 rounded bg-slate-800 inline-block"></span> 5.6 Tons Loaded (70% full)
+        </span>
+<span class="flex items-center gap-1">
+<span class="w-2 h-2 rounded bg-orange-500 inline-block"></span> 2.4 Tons Available (30% free)
+        </span>
+</div>
+</div>
+<!-- Micro-actions for Driver -->
+<div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
+<button class="h-10 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-900 font-label-md text-[12px] uppercase font-bold flex items-center justify-center gap-1 active:scale-98 transition-colors cursor-pointer" onclick="showToast('Accepting additional partial loads for Siliguri/Guwahati corridor', 'add_box')" type="button">
+<span class="material-symbols-outlined text-[16px] text-orange-600">add_box</span>
+<span class="">Accept More Loads</span>
+</button>
+<button class="h-10 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 font-label-md text-[12px] uppercase font-bold flex items-center justify-center gap-1 active:scale-98 transition-colors cursor-pointer" onclick="showToast('Capacity settings open for Tata 16-W', 'tune')" type="button">
+<span class="material-symbols-outlined text-[16px] text-slate-600">tune</span>
+<span class="">Update Capacity</span>
+</button>
+</div>
+</section>
+<!-- 6. ACTIVE BOOKINGS / LOADED CARGO -->
+<section class="flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<h3 class="font-headline-md text-[16px] uppercase text-slate-900 font-bold tracking-tight">Active Shipments</h3>
+<span class="px-2 py-0.5 rounded-full bg-slate-900 text-white font-label-sm text-[10px] font-bold">2 ONBOARD</span>
+</div>
+<span class="font-code-telemetry text-[11px] text-slate-500 font-medium">Total Load: 5.6 MT</span>
+</div>
+<!-- Booking Card 1 -->
+<article class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 flex flex-col gap-2.5">
+<div class="flex items-start justify-between gap-2">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-slate-700 text-[18px]">precision_manufacturing</span>
+<h4 class="font-headline-sm text-[15px] uppercase font-bold text-slate-900 leading-tight">Industrial Machinery Parts</h4>
+</div>
+<span class="font-body-sm text-[11.5px] text-slate-600 mt-0.5">Booking #ENR-DL-GUW-8812</span>
+</div>
+<span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-label-sm text-[10px] uppercase font-bold border border-blue-200 shrink-0">
+          IN TRANSIT
+        </span>
+</div>
+<div class="grid grid-cols-3 gap-1.5 py-2 px-2.5 rounded-lg bg-slate-50 text-[11px] border border-slate-200">
+<div>
+<span class="font-label-sm text-[9.5px] uppercase text-slate-500 font-bold block">Route</span>
+<span class="font-body-md text-[11.5px] font-bold text-slate-900 truncate block">Delhi ➔ Guwahati</span>
+</div>
+<div>
+<span class="font-label-sm text-[9.5px] uppercase text-slate-500 font-bold block">Weight</span>
+<span class="font-body-md text-[11.5px] font-bold text-orange-600 truncate block">4.2 Tons</span>
+</div>
+<div>
+<span class="font-label-sm text-[9.5px] uppercase text-slate-500 font-bold block">Customer</span>
+<span class="font-body-md text-[11.5px] font-semibold text-slate-800 truncate block">Guwahati Works</span>
+</div>
+</div>
+<div class="flex items-center justify-between pt-0.5">
+<div class="flex items-center gap-1 text-[11px] text-slate-500"><span class="material-symbols-outlined text-[15px] text-slate-400">inventory_2</span><span class="">Cargo ID: <strong class="font-mono text-slate-700">#SL-9081</strong></span></div>
+<button class="h-8 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-98 text-slate-800 font-label-md text-[11px] uppercase font-bold border border-slate-200 cursor-pointer transition-colors" onclick="window.openShipmentDetails('Industrial Machinery Parts', 'Delhi ➔ Guwahati', '4.2 Tons', 'Guwahati Works', 'SL-9081')" type="button">
+          View Details
+        </button>
+</div>
+</article>
+<!-- Booking Card 2 -->
+<article class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 flex flex-col gap-2.5">
+<div class="flex items-start justify-between gap-2">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-orange-600 text-[18px]">devices</span>
+<h4 class="font-headline-sm text-[15px] uppercase font-bold text-slate-900 leading-tight">Commercial Electronics</h4>
+</div>
+<span class="font-body-sm text-[11.5px] text-slate-600 mt-0.5">Booking #ENR-DL-SLG-4409</span>
+</div>
+<span class="px-2 py-0.5 rounded bg-orange-100 text-orange-900 font-label-sm text-[10px] uppercase font-bold border border-orange-300 shrink-0">
+          NEXT DROP
+        </span>
+</div>
+<div class="grid grid-cols-3 gap-1.5 py-2 px-2.5 rounded-lg bg-slate-50 text-[11px] border border-slate-200">
+<div>
+<span class="font-label-sm text-[9.5px] uppercase text-slate-500 font-bold block">Route</span>
+<span class="font-body-md text-[11.5px] font-bold text-slate-900 truncate block">Delhi ➔ Siliguri</span>
+</div>
+<div>
+<span class="font-label-sm text-[9.5px] uppercase text-slate-500 font-bold block">Weight</span>
+<span class="font-body-md text-[11.5px] font-bold text-orange-600 truncate block">1.4 Tons</span>
+</div>
+<div>
+<span class="font-label-sm text-[9.5px] uppercase text-slate-500 font-bold block">Drop Location</span>
+<span class="font-body-md text-[11.5px] font-semibold text-slate-800 truncate block">Siliguri Depot 3</span>
+</div>
+</div>
+<div class="flex items-center justify-between pt-0.5">
+<div class="flex items-center gap-1 text-[11px] text-amber-700 font-medium">
+<span class="material-symbols-outlined text-[15px]">schedule</span>
+<span class="">Unloading window: Today ~6:40 PM</span>
+</div>
+<button class="h-8 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-98 text-slate-800 font-label-md text-[11px] uppercase font-bold border border-slate-200 cursor-pointer transition-colors" onclick="window.openShipmentDetails('Commercial Electronics', 'Delhi ➔ Siliguri', '1.4 Tons', 'Siliguri Depot 3', 'SL-4412')" type="button">
+          View Details
+        </button>
+</div>
+</article>
+</section>
+<!-- 7. COMPACT ROUTE ALERT -->
+<section class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-slate-900 flex flex-col gap-2 shadow-xs" id="route-alert-box">
+<div class="flex items-start gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-900 flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]">warning</span>
+</div>
+<div class="flex-1 flex flex-col">
+<span class="font-headline-sm text-[14px] uppercase font-bold text-amber-950 leading-tight">⚠ ROUTE ALERT: Heavy Rain Ahead</span>
+<p class="font-body-sm text-[12px] text-amber-900 mt-0.5 leading-snug">Heavy rain reported near Siliguri bypass · Traffic slowing down · Est. delay <strong class="font-bold">+32 min</strong>.</p>
+</div>
+</div>
+<button class="w-full h-9 rounded-lg border border-amber-400 bg-amber-100 hover:bg-amber-200 active:scale-98 text-amber-950 font-label-md text-[12px] uppercase font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer" onclick="window.toggleAlternateRouteSuggestion(this)" type="button">
+<span class="material-symbols-outlined text-[16px]">alt_route</span>
+<span class="" id="alert-cta-text">VIEW ALTERNATE ROUTE</span>
+</button>
+</section>
+<!-- 8. PRIMARY ACTION CTA & DRIVER CONTROLS -->
+<section class="flex flex-col gap-2 pt-1">
+<!-- Large Dominant Safety Orange 52px Primary Action -->
+<button class="w-full h-[52px] rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-98 text-white font-headline-sm text-[17px] uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all font-bold cursor-pointer" onclick="window.openStatusModal()" type="button">
+<span class="material-symbols-outlined text-[22px]">update</span>
+<span class="">UPDATE TRIP STATUS</span>
+</button>
+<!-- Driver Support Secondary Row -->
+<div class="grid grid-cols-2 gap-2">
+<button class="h-11 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-label-md text-[12px] uppercase font-bold flex items-center justify-center gap-1.5 active:scale-98 transition-colors cursor-pointer" onclick="window.openIssueModal()" type="button">
+<span class="material-symbols-outlined text-[17px] text-amber-600">report_problem</span>
+<span class="">REPORT ISSUE</span>
+</button>
+<button class="h-11 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-label-md text-[12px] uppercase font-bold flex items-center justify-center gap-1.5 active:scale-98 transition-colors cursor-pointer" onclick="showToast('Connecting to driver support line...', 'support_agent')" type="button"><span class="material-symbols-outlined text-[17px] text-emerald-600">support_agent</span><span class="">CALL SUPPORT</span></button>
+</div>
+</section>
+</main>
+<!-- 9. FIXED BOTTOM NAVIGATION BAR (EXACTLY 4 TABS) -->
+<nav class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+<div class="max-w-md mx-auto h-16 px-3 grid grid-cols-4 items-center text-center">
+<!-- 1: HOME (Active) -->
+<a class="flex flex-col items-center justify-center gap-0.5 text-orange-600 min-h-[48px] py-1 cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[23px]">home</span>
+<span class="font-label-sm text-[11px] uppercase font-bold tracking-tight">HOME</span>
+</a>
+<!-- 2: CAPACITY -->
+<a class="flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:text-slate-900 min-h-[48px] py-1 cursor-pointer" href="#" onclick="showToast('Truck Capacity: 2.4T space remaining', 'inventory_2')">
+<span class="material-symbols-outlined text-[23px]">crop_free</span>
+<span class="font-label-sm text-[11px] uppercase font-semibold tracking-tight">CAPACITY</span>
+</a>
+<!-- 3: BOOKINGS -->
+<a class="flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:text-slate-900 min-h-[48px] py-1 relative cursor-pointer" href="#" onclick="showToast('2 Active loads assigned to vehicle', 'receipt_long')">
+<div class="relative">
+<span class="material-symbols-outlined text-[23px]">receipt_long</span>
+<span class="absolute -top-1 -right-2 w-4 h-4 rounded-full bg-orange-600 text-white text-[9.5px] font-bold flex items-center justify-center font-code-telemetry">2</span>
+</div>
+<span class="font-label-sm text-[11px] uppercase font-semibold tracking-tight">BOOKINGS</span>
+</a>
+<!-- 4: PROFILE -->
+<a class="flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:text-slate-900 min-h-[48px] py-1 cursor-pointer" href="#" onclick="showToast('Driver Profile: Rajeshwar Singh', 'account_circle')">
+<span class="material-symbols-outlined text-[23px]">account_circle</span>
+<span class="font-label-sm text-[11px] uppercase font-semibold tracking-tight">PROFILE</span>
+</a>
+</div>
+</nav>
+<!-- MODAL: UPDATE TRIP STATUS -->
+<div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-end sm:items-center justify-center p-0 sm:p-4" id="status-modal">
+<div class="bg-white rounded-t-2xl sm:rounded-xl max-w-md w-full p-4 shadow-2xl border border-slate-200 flex flex-col gap-3.5">
+<div class="flex items-center justify-between border-b border-slate-100 pb-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-orange-600 text-[20px]">update</span>
+<h4 class="font-headline-sm text-[17px] uppercase font-bold text-slate-900">Update Trip Status</h4>
+</div>
+<button class="p-1 rounded-lg text-slate-500 hover:bg-slate-100 min-h-[40px] min-w-[40px] flex items-center justify-center" onclick="window.closeModals()" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<p class="font-body-sm text-[12px] text-slate-600">Select your current trip status.</p>
+<div class="grid grid-cols-1 gap-2"><button class="flex items-center justify-between p-3 rounded-lg border border-emerald-300 bg-emerald-50 text-left hover:bg-emerald-100 active:scale-98 transition-all" onclick="window.submitStatus('On The Way')" type="button"><div class="flex items-center gap-2.5"><span class="material-symbols-outlined text-emerald-700">play_circle</span><span class="font-headline-sm text-[15px] font-bold text-slate-900 uppercase">ON THE WAY</span></div><span class="text-[11px] font-bold text-emerald-800">CURRENT</span></button><button class="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-slate-50 text-left hover:bg-slate-100 active:scale-98 transition-all" onclick="window.submitStatus('At Pickup')" type="button"><div class="flex items-center gap-2.5"><span class="material-symbols-outlined text-blue-600">north_east</span><span class="font-headline-sm text-[15px] font-bold text-slate-900 uppercase">AT PICKUP</span></div><span class="text-[11px] font-medium text-slate-500">Loading</span></button><button class="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-slate-50 text-left hover:bg-slate-100 active:scale-98 transition-all" onclick="window.submitStatus('At Drop')" type="button"><div class="flex items-center gap-2.5"><span class="material-symbols-outlined text-orange-600">south_west</span><span class="font-headline-sm text-[15px] font-bold text-slate-900 uppercase">AT DROP</span></div><span class="text-[11px] font-medium text-slate-500">Unloading</span></button><button class="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-slate-50 text-left hover:bg-slate-100 active:scale-98 transition-all" onclick="window.submitStatus('Delayed / Issue Reported')" type="button"><div class="flex items-center gap-2.5"><span class="material-symbols-outlined text-amber-600">report_problem</span><span class="font-headline-sm text-[15px] font-bold text-slate-900 uppercase">DELAYED / ISSUE</span></div><span class="text-[11px] font-medium text-amber-700">Hold</span></button></div>
+<button class="w-full h-10 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-label-md text-[12px] uppercase font-bold transition-colors cursor-pointer" onclick="window.closeModals()" type="button">
+      Cancel
+    </button>
+</div>
+</div>
+<!-- MODAL: SHIPMENT DETAILS / POD -->
+<div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-end sm:items-center justify-center p-0 sm:p-4" id="shipment-modal">
+<div class="bg-white rounded-t-2xl sm:rounded-xl max-w-md w-full p-4 shadow-2xl border border-slate-200 flex flex-col gap-3">
+<div class="flex items-center justify-between border-b border-slate-100 pb-2">
+<div class="flex flex-col">
+<span class="font-label-sm text-[10px] uppercase font-bold text-orange-600">Loaded Shipment</span>
+<h4 class="font-headline-sm text-[17px] uppercase font-bold text-slate-900" id="shipment-detail-title">Shipment Details</h4>
+</div>
+<button class="p-1 rounded-lg text-slate-500 hover:bg-slate-100 min-h-[40px] min-w-[40px] flex items-center justify-center" onclick="window.closeModals()" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="p-3 bg-slate-50 rounded-lg border border-slate-200 flex flex-col gap-2 text-[12px]">
+<div class="flex justify-between">
+<span class="text-slate-500">Route:</span>
+<strong class="text-slate-900 font-code-telemetry" id="shipment-detail-route">Delhi ➔ Guwahati</strong>
+</div>
+<div class="flex justify-between">
+<span class="text-slate-500">Weight on Truck:</span>
+<strong class="text-orange-600 font-bold" id="shipment-detail-weight">4.2 Tons</strong>
+</div>
+<div class="flex justify-between">
+<span class="text-slate-500">Drop Location:</span>
+<strong class="text-slate-900" id="shipment-detail-dest">Guwahati Works</strong>
+</div>
+<div class="flex justify-between">
+<span class="text-slate-500">Cargo ID:</span>
+<strong class="text-emerald-700 font-mono" id="shipment-detail-seal">#SL-9081</strong>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-2 pt-1">
+<button class="h-11 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-label-md text-[12px] uppercase font-bold transition-colors cursor-pointer" onclick="showToast('Calling customer...', 'call')" type="button">Call Customer</button>
+<button class="h-11 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-headline-sm text-[14px] uppercase font-bold tracking-wide transition-colors cursor-pointer" onclick="showToast('Upload proof of delivery (POD) camera opened', 'photo_camera')" type="button">
+        Upload POD
+      </button>
+</div>
+</div>
+</div>
+<!-- MODAL: REPORT ROAD ISSUE -->
+<div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-end sm:items-center justify-center p-0 sm:p-4" id="issue-modal">
+<div class="bg-white rounded-t-2xl sm:rounded-xl max-w-md w-full p-4 shadow-2xl border border-slate-200 flex flex-col gap-3">
+<div class="flex items-center justify-between border-b border-slate-100 pb-2">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-amber-600 text-[20px]">report_problem</span>
+<h4 class="font-headline-sm text-[17px] uppercase font-bold text-slate-900">Report Enroute Issue</h4>
+</div>
+<button class="p-1 rounded-lg text-slate-500 hover:bg-slate-100 min-h-[40px] min-w-[40px] flex items-center justify-center" onclick="window.closeModals()" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<p class="font-body-sm text-[12px] text-slate-600">Select the issue so it can be recorded and reviewed.</p>
+<div class="grid grid-cols-2 gap-2">
+<button class="p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left flex flex-col gap-1 cursor-pointer" onclick="window.submitIssue('Flat Tyre / Mechanical Issue')">
+<span class="material-symbols-outlined text-orange-600">tire_repair</span>
+<span class="font-headline-sm text-[13px] font-bold text-slate-900">Tyre / Breakdown</span>
+</button>
+<button class="p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left flex flex-col gap-1 cursor-pointer" onclick="window.submitIssue('Heavy Waterlogging / Road Blocked')">
+<span class="material-symbols-outlined text-blue-600">flood</span>
+<span class="font-headline-sm text-[13px] font-bold text-slate-900">Road Blocked</span>
+</button>
+<button class="p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left flex flex-col gap-1 cursor-pointer" onclick="window.submitIssue('Toll Gate Jam / Fastag Delay')">
+<span class="material-symbols-outlined text-purple-600">toll</span>
+<span class="font-headline-sm text-[13px] font-bold text-slate-900">Toll Gate Delay</span>
+</button>
+<button class="p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left flex flex-col gap-1 cursor-pointer" onclick="window.submitIssue('Cargo Seal Inspection Check')">
+<span class="material-symbols-outlined text-emerald-600">security</span>
+<span class="font-headline-sm text-[13px] font-bold text-slate-900">RTO / Checkpost</span>
+</button>
+</div>
+<button class="w-full h-10 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-label-md text-[12px] uppercase font-bold transition-colors cursor-pointer" onclick="window.closeModals()" type="button">
+      Close
+    </button>
+</div>
+</div>
+<!-- TOAST ALERT -->
+<div class="fixed top-16 left-4 right-4 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 transition-all transform -translate-y-12 opacity-0 pointer-events-none max-w-md mx-auto border border-slate-700" id="action-toast">
+<span class="material-symbols-outlined text-orange-400 text-[20px]" id="toast-icon">check_circle</span>
+<span class="font-body-md text-[12.5px] font-medium leading-tight" id="toast-message">Trip status updated.</span>
+</div>
+<!-- SCRIPT LOGIC -->
+<script>
+  (function() {
+    const toast = document.getElementById('action-toast');
+    const toastMessage = document.getElementById('toast-message');
+    const toastIcon = document.getElementById('toast-icon');
+
+    window.showToast = function(msg, icon = 'check_circle') {
+      if (!toast) return;
+      toastMessage.textContent = msg;
+      if (toastIcon) toastIcon.textContent = icon;
+      toast.classList.remove('-translate-y-12', 'opacity-0', 'pointer-events-none');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      setTimeout(() => {
+        toast.classList.add('-translate-y-12', 'opacity-0', 'pointer-events-none');
+        toast.classList.remove('translate-y-0', 'opacity-100');
+      }, 3200);
+    };
+
+    window.closeModals = function() {
+      document.getElementById('status-modal').classList.add('hidden');
+      document.getElementById('status-modal').classList.remove('flex');
+      document.getElementById('shipment-modal').classList.add('hidden');
+      document.getElementById('shipment-modal').classList.remove('flex');
+      document.getElementById('issue-modal').classList.add('hidden');
+      document.getElementById('issue-modal').classList.remove('flex');
+    };
+
+    window.openStatusModal = function() {
+      window.closeModals();
+      const modal = document.getElementById('status-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.openIssueModal = function() {
+      window.closeModals();
+      const modal = document.getElementById('issue-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.openShipmentDetails = function(name, route, weight, dest, seal) {
+      window.closeModals();
+      document.getElementById('shipment-detail-title').textContent = name;
+      document.getElementById('shipment-detail-route').textContent = route;
+      document.getElementById('shipment-detail-weight').textContent = weight;
+      document.getElementById('shipment-detail-dest').textContent = dest;
+      document.getElementById('shipment-detail-seal').textContent = '#' + seal;
+      const modal = document.getElementById('shipment-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.submitStatus = function(statusText) {
+      window.closeModals();
+      window.showToast(`Trip status updated: ${statusText}`, 'satellite_alt');
+    };
+
+    window.submitIssue = function(issueText) {
+      window.closeModals();
+      window.showToast(`Issue recorded: ${issueText}`, 'warning');
+    };
+
+    let isExpanded = false;
+    window.toggleMapExpand = function() {
+      const map = document.getElementById('route-map-viewport');
+      const label = document.getElementById('map-expand-label');
+      const icon = document.getElementById('map-expand-icon');
+      if (!isExpanded) {
+        map.classList.remove('h-44');
+        map.classList.add('h-72');
+        label.textContent = 'Collapse Map';
+        icon.textContent = 'close_fullscreen';
+        isExpanded = true;
+      } else {
+        map.classList.remove('h-72');
+        map.classList.add('h-44');
+        label.textContent = 'Expand Map';
+        icon.textContent = 'aspect_ratio';
+        isExpanded = false;
+      }
+    };
+
+    window.centerOnTruck = function() {
+      window.showToast('Map centered on Tata 16-W at NH-27 KM Marker 1125', 'my_location');
+    };
+
+    let altActive = false;
+    window.toggleAlternateRouteSuggestion = function(btn) {
+      altActive = !altActive;
+      const label = document.getElementById('alert-cta-text');
+      if (altActive) {
+        label.textContent = 'ACTIVE: ALTERNATE VIA JALPAIGURI (+18 KM)';
+        btn.classList.remove('bg-amber-100', 'text-amber-950', 'border-amber-400');
+        btn.classList.add('bg-blue-600', 'text-white', 'border-blue-700');
+        window.showToast('Routing rerouted via Jalpaiguri Bypass to avoid waterlogging', 'alt_route');
+      } else {
+        label.textContent = 'VIEW ALTERNATE ROUTE';
+        btn.classList.remove('bg-blue-600', 'text-white', 'border-blue-700');
+        btn.classList.add('bg-amber-100', 'text-amber-950', 'border-amber-400');
+        window.showToast('Reverted to primary NH-27 route', 'route');
+      }
+    };
+  })();
+</script>
+</body></html>

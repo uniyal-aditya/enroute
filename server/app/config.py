@@ -22,17 +22,25 @@ class Settings:
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))
 
     # --------------------------------------------------------------------------
-    # DEMO_MODE — when True the API accepts unauthenticated requests and maps
-    # them to the pre-seeded demo accounts based on the X-Demo-Role header.
+    # DEMO_MODE — legacy hackathon showcase fallback. When True, protected
+    # endpoints map unauthenticated requests to the pre-seeded demo accounts
+    # based on the X-Demo-Role header — i.e. EVERY visitor shares one account.
     #
-    # DEMO_MODE=true  → hackathon showcase (no JWT required)
-    # DEMO_MODE=false → normal JWT auth (production mode)
+    # Default is False: the app now uses real JWT auth (email+password and
+    # Google Sign-In). Set DEMO_MODE=true only for the offline demo mode.
     # --------------------------------------------------------------------------
-    DEMO_MODE: bool = os.getenv("DEMO_MODE", "true").lower() in ("1", "true", "yes")
+    DEMO_MODE: bool = os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes")
 
     # Demo user emails — must match the accounts seeded in routers/seed.py
     DEMO_DRIVER_EMAIL: str = os.getenv("DEMO_DRIVER_EMAIL", "driver@enroute.com")
     DEMO_CUSTOMER_EMAIL: str = os.getenv("DEMO_CUSTOMER_EMAIL", "customer@enroute.com")
+
+    # --------------------------------------------------------------------------
+    # Google Sign-In (One Tap / GSI button). The frontend receives the Google
+    # ID token; this backend verifies it against GOOGLE_CLIENT_ID before
+    # issuing the app's own JWT. Leave unset to disable the Google button.
+    # --------------------------------------------------------------------------
+    GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "")
 
     # CORS origins read from the Railway env var (comma-separated).
     CORS_ORIGINS: str = os.getenv("CORS_ORIGINS", "")

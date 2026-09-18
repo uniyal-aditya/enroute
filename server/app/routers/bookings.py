@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.dependencies.database import get_db
 from app.dependencies.auth import require_customer, require_driver, get_current_user
-from app.models.booking import Booking, BookingStatus
+from app.models.booking import Booking, BookingStatus, LEGAL_TRANSITIONS
 from app.models.route_listing import RouteListing, RouteStatus
 from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingStatusUpdate, BookingOut
@@ -99,10 +99,10 @@ def my_bookings(
         out = BookingOut.model_validate(b)
         if out.route:
             out.route.contact_phone = None
-        # Driver's contact phone is unlocked once CONFIRMED or COMPLETED
+        # Driver's contact phone is unlocked once CONFIRMED, IN_TRANSIT, or COMPLETED
         out.contact_phone = (
             b.route.contact_phone
-            if b.status in (BookingStatus.CONFIRMED, BookingStatus.COMPLETED)
+            if b.status in (BookingStatus.CONFIRMED, BookingStatus.IN_TRANSIT, BookingStatus.COMPLETED)
             else None
         )
         out.customer_phone = current_user.phone
@@ -163,7 +163,63 @@ def update_booking_status(
             detail="You can only manage booking requests on your own routes",
         )
 
+    # Guard the lifecycle: drivers advance stages in order, they don't jump
+    # (e.g. PENDING straight to COMPLETED) or revive terminal states.
+    if payload.status not in LEGAL_TRANSITIONS.get(booking.status, set()):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot move booking from {booking.status.value} to {payload.status.value}",
+        )
+
     booking.status = payload.status
+    db.commit()
+    db.refresh(booking)
+
+    out = BookingOut.model_validate(booking)
+    if out.route:
+        out.route.contact_phone = None
+    out.contact_phone = booking.route.contact_phone
+    out.customer_phone = booking.customer.phone if booking.customer else None
+    return out
+
+
+@router.post("/{booking_id}/advance", response_model=BookingOut)
+def advance_booking(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_driver),
+):
+    """Driver advances a confirmed consignment to its next lifecycle stage
+    (CONFIRMED → IN_TRANSIT → COMPLETED). Single tap in the cockpit; the
+    server decides the target stage so the client can't skip ahead."""
+    booking = (
+        db.query(Booking)
+        .options(
+            joinedload(Booking.route).joinedload(RouteListing.driver),
+            joinedload(Booking.customer),
+        )
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not booking:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+    if booking.route.driver_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only manage booking requests on your own routes",
+        )
+
+    next_status = {
+        BookingStatus.CONFIRMED: BookingStatus.IN_TRANSIT,
+        BookingStatus.IN_TRANSIT: BookingStatus.COMPLETED,
+    }.get(booking.status)
+    if next_status is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Booking in status {booking.status.value} cannot be advanced",
+        )
+
+    booking.status = next_status
     db.commit()
     db.refresh(booking)
 

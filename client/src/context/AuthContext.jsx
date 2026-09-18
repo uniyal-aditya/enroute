@@ -7,13 +7,22 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [googleEnabled, setGoogleEnabled] = useState(false)
+
+  // Does this backend have Google Sign-In configured?
+  useEffect(() => {
+    api
+      .get('/auth/providers')
+      .then((res) => setGoogleEnabled(!!res.data?.google))
+      .catch(() => setGoogleEnabled(false))
+  }, [])
 
   const refreshUser = useCallback(async () => {
     try {
       const res = await api.get('/auth/me')
       setUser(res.data)
       return res.data
-    } catch (err) {
+    } catch {
       clearToken()
       setUser(null)
       return null
@@ -31,37 +40,65 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const cleanEmail = email.trim().toLowerCase()
-    const res = await api.post('/auth/login', { email: cleanEmail, password })
-    if (res.data.access_token) {
-      setToken(res.data.access_token)
+    try {
+      const res = await api.post('/auth/login', { email: cleanEmail, password })
+      if (res.data.access_token) setToken(res.data.access_token)
+      const currentUser = res.data.user || (await refreshUser())
+      setUser(currentUser)
+      toast.success(`Welcome back, ${currentUser?.name || 'User'}!`)
+      return currentUser
+    } catch (err) {
+      throw new Error(getApiError(err, 'Could not log in'))
     }
-    const currentUser = res.data.user || (await refreshUser())
-    setUser(currentUser)
-    toast.success(`Welcome back, ${currentUser?.name || 'User'}!`)
-    return currentUser
   }
 
   const register = async (payload) => {
-    const res = await api.post('/auth/register', payload)
-    if (res.data.access_token) {
-      setToken(res.data.access_token)
-      setUser(res.data.user)
+    try {
+      const res = await api.post('/auth/register', payload)
+      if (res.data.access_token) {
+        setToken(res.data.access_token)
+        setUser(res.data.user)
+      }
+      toast.success('Account created successfully!')
+      return res.data.user
+    } catch (err) {
+      throw new Error(getApiError(err, 'Could not create account'))
     }
-    toast.success('Account created successfully!')
-    return res.data.user
+  }
+
+  const googleLogin = async (idToken, { role = 'CUSTOMER', phone = '', truckType = '', truckCapacity = '' } = {}) => {
+    try {
+      const res = await api.post('/auth/google', {
+        id_token: idToken,
+        role,
+        phone: phone || undefined,
+        truck_type: truckType || undefined,
+        truck_capacity: truckCapacity || undefined,
+      })
+      if (res.data.access_token) setToken(res.data.access_token)
+      const currentUser = res.data.user || (await refreshUser())
+      setUser(currentUser)
+      return currentUser
+    } catch (err) {
+      throw new Error(getApiError(err, 'Google sign-in failed'))
+    }
   }
 
   const updateProfile = async (payload) => {
-    const res = await api.put('/auth/profile', payload)
-    setUser(res.data)
-    toast.success('Profile updated successfully!')
-    return res.data
+    try {
+      const res = await api.put('/auth/profile', payload)
+      setUser(res.data)
+      toast.success('Profile updated successfully!')
+      return res.data
+    } catch (err) {
+      throw new Error(getApiError(err, 'Could not update profile'))
+    }
   }
 
   const logout = () => {
     clearToken()
     setUser(null)
-    toast.success('Logged out successfully')
+    toast.success('Logged out')
   }
 
   return (
@@ -69,8 +106,10 @@ export function AuthProvider({ children }) {
       value={{
         user,
         loading,
+        googleEnabled,
         login,
         register,
+        googleLogin,
         updateProfile,
         refreshUser,
         logout,

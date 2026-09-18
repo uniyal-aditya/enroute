@@ -7,7 +7,9 @@ from app.models.user import UserRole
 class UserRegister(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     email: EmailStr
-    password: str = Field(min_length=6, max_length=100)
+    # Optional since Google sign-in exists — password is required only for
+    # email/password accounts.
+    password: str | None = Field(default=None, min_length=6, max_length=100)
     phone: str = Field(min_length=6, max_length=20)
     role: UserRole
     # Optional fields for drivers & businesses
@@ -70,6 +72,25 @@ class UserProfileUpdate(BaseModel):
         return v
 
 
+class GoogleAuthRequest(BaseModel):
+    """Frontend sends the Google ID token from One Tap / the GSI button."""
+
+    id_token: str = Field(min_length=20, max_length=4096)
+    role: UserRole = UserRole.CUSTOMER
+    # Optional first-sign-in extras (drivers may pre-fill vehicle info)
+    phone: str | None = Field(default=None, min_length=6, max_length=20)
+    truck_type: str | None = Field(default=None, max_length=100)
+    truck_capacity: str | None = Field(default=None, max_length=50)
+
+    @field_validator("phone", "truck_type", "truck_capacity", mode="before")
+    @classmethod
+    def empty_str_to_none(cls, v: str | None) -> str | None:
+        if isinstance(v, str):
+            trimmed = v.strip()
+            return trimmed if trimmed else None
+        return v
+
+
 class UserOut(BaseModel):
     id: int
     name: str
@@ -77,6 +98,7 @@ class UserOut(BaseModel):
     phone: str
     role: UserRole
     created_at: datetime
+    avatar_url: str | None = None
     vehicle_number: str | None = None
     truck_type: str | None = None
     truck_capacity: str | None = None

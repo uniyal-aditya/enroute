@@ -1,5 +1,5 @@
 import React from 'react'
-import { CheckCircle2, Clock, XCircle, AlertTriangle, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, Clock, XCircle, AlertTriangle, ShieldCheck, Truck } from 'lucide-react'
 
 export function formatDateTime(value) {
   if (!value) return '—'
@@ -70,6 +70,12 @@ const STATUS_CONFIGS = {
     dot: 'bg-blue-500',
     label: 'Confirmed',
     icon: CheckCircle2,
+  },
+  IN_TRANSIT: {
+    bg: 'bg-orange-50 text-orange-700 border-orange-200/80',
+    dot: 'bg-orange-500 animate-pulse',
+    label: 'In Transit',
+    icon: Truck,
   },
   REJECTED: {
     bg: 'bg-rose-50 text-rose-700 border-rose-200/80',

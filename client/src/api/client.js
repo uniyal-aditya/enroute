@@ -1,7 +1,6 @@
 import axios from 'axios'
 
 const TOKEN_KEY = 'enroute_token'
-const GUEST_KEY = 'enroute_guest'
 
 // ---------------------------------------------------------------------------
 // Base URL resolution
@@ -28,54 +27,29 @@ const api = axios.create({
 })
 
 // ---------------------------------------------------------------------------
-// On startup: clear any stale JWT tokens so they never accidentally auth
-// as the wrong user when we're in guest/demo mode.
-// ---------------------------------------------------------------------------
-const _guestProfile = () => {
-  try { return JSON.parse(localStorage.getItem(GUEST_KEY) || 'null') } catch { return null }
-}
-
-if (_guestProfile()) {
-  // Guest mode is active — purge any old JWT so it doesn't interfere
-  localStorage.removeItem(TOKEN_KEY)
-}
-
-// ---------------------------------------------------------------------------
-// Request interceptor — attach auth headers per request
+// Request interceptor — attach the JWT
 // ---------------------------------------------------------------------------
 api.interceptors.request.use((config) => {
-  const guest = _guestProfile()
-
-  if (guest) {
-    // DEMO / GUEST MODE:
-    // 1. Never send a JWT — backend will use X-Demo-Role instead
-    // 2. Signal which demo account to use via X-Demo-Role header
-    delete config.headers.Authorization
-    config.headers['X-Demo-Role'] = guest.role || 'CUSTOMER'
+  const token = localStorage.getItem(TOKEN_KEY)
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
   } else {
-    // Normal JWT mode (future production flow)
-    const token = localStorage.getItem(TOKEN_KEY)
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    } else {
-      delete config.headers.Authorization
-    }
+    delete config.headers.Authorization
   }
   return config
 })
 
 // ---------------------------------------------------------------------------
-// Response interceptor — clean 401 handling, no auto-login in demo mode
+// Response interceptor — on 401 (except the login call itself), drop the
+// stale token so the guards send the user to /auth on next navigation.
 // ---------------------------------------------------------------------------
 api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
       const url = err.config?.url || ''
-      const isLoginCall = url.includes('/auth/login')
-
-      // Only clear JWT tokens on 401 — demo mode doesn't use them
-      if (!isLoginCall) {
+      const isAuthCall = url.includes('/auth/login') || url.includes('/auth/google') || url.includes('/auth/register')
+      if (!isAuthCall) {
         localStorage.removeItem(TOKEN_KEY)
         delete api.defaults.headers.common.Authorization
       }
@@ -85,15 +59,13 @@ api.interceptors.response.use(
 )
 
 // ---------------------------------------------------------------------------
-// Token helpers (used by AuthContext / future production auth)
+// Token helpers
 // ---------------------------------------------------------------------------
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
 
 export const setToken = (token) => {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token)
-    api.defaults.headers.common.Authorization = `Bearer ${token}`
-  }
+  localStorage.setItem(TOKEN_KEY, token)
+  api.defaults.headers.common.Authorization = `Bearer ${token}`
 }
 
 export const clearToken = () => {

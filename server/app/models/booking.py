@@ -10,9 +10,22 @@ from app.database import Base
 class BookingStatus(str, enum.Enum):
     PENDING = "PENDING"
     CONFIRMED = "CONFIRMED"
+    IN_TRANSIT = "IN_TRANSIT"
     REJECTED = "REJECTED"
     CANCELLED = "CANCELLED"
     COMPLETED = "COMPLETED"
+
+
+# Legal forward transitions for the shipment lifecycle. Drivers advance
+# confirmed consignments toward delivery; REJECTED/CANCELLED are terminal.
+LEGAL_TRANSITIONS = {
+    BookingStatus.PENDING: {BookingStatus.CONFIRMED, BookingStatus.REJECTED, BookingStatus.CANCELLED},
+    BookingStatus.CONFIRMED: {BookingStatus.IN_TRANSIT, BookingStatus.CANCELLED},
+    BookingStatus.IN_TRANSIT: {BookingStatus.COMPLETED},
+    BookingStatus.REJECTED: set(),
+    BookingStatus.CANCELLED: set(),
+    BookingStatus.COMPLETED: set(),
+}
 
 
 class Booking(Base):
