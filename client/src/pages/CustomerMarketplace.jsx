@@ -174,35 +174,16 @@ export default function CustomerMarketplace() {
             </div>
           ) : (
             <div className="flex flex-col gap-3" id="haulers-card-list">
-              {sorted.map((l) => {
-                const bookingState = bookingStateFor(l.id)
-                return (
-                  <div key={l.id} className="relative">
-                    <HaulerCard
-                      listing={l}
-                      isSelected={selected?.id === l.id}
-                      onSelect={() => setSelected(l)}
-                      onBook={setBookingListing}
-                    />
-                    {/* Existing booking state chip (real data) */}
-                    {bookingState && (
-                      <span
-                        className={`absolute top-3 right-3 px-2 py-0.5 rounded font-label-sm text-[10px] uppercase font-bold border ${
-                          bookingState === 'CONFIRMED'
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                            : bookingState === 'IN_TRANSIT'
-                            ? 'bg-orange-100 text-orange-800 border-orange-300'
-                            : bookingState === 'PENDING'
-                            ? 'bg-amber-100 text-amber-900 border-amber-300'
-                            : 'bg-slate-100 text-slate-600 border-slate-200'
-                        }`}
-                      >
-                        YOUR REQUEST: {bookingState.replace('_', ' ')}
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
+              {sorted.map((l) => (
+                <HaulerCard
+                  key={l.id}
+                  listing={l}
+                  isSelected={selected?.id === l.id}
+                  onSelect={() => setSelected(l)}
+                  onBook={setBookingListing}
+                  bookingState={bookingStateFor(l.id)}
+                />
+              ))}
             </div>
           )}
         </section>

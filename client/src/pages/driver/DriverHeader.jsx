@@ -8,6 +8,7 @@ export default function DriverHeader({
   name,
   corridorLabel,
   onBellClick,
+  unreadCount = 0,
   onSignOut,
 }) {
   return (
@@ -50,15 +51,19 @@ export default function DriverHeader({
             </div>
           </div>
 
-          {/* Notification Bell */}
+          {/* Notification Bell — dot shows any unread, count shows up to 9+ */}
           <button
-            aria-label="Trip notifications"
+            aria-label={`Trip notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
             className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-slate-700 relative cursor-pointer active:scale-95 transition-all"
             onClick={onBellClick}
             type="button"
           >
             <span className="material-symbols-outlined text-[20px]">notifications</span>
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-orange-600"></span>
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-orange-600 text-white font-code-telemetry text-[9px] font-bold flex items-center justify-center border border-white">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
           </button>
 
           {/* Sign out */}

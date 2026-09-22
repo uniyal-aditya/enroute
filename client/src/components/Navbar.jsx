@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
+import api from '../api/client'
 
 const NAV_PILL_BASE = 'px-4 py-1.5 rounded-lg font-label-md text-[12px] uppercase transition-colors '
 
@@ -10,13 +11,41 @@ const NAV_PILL_BASE = 'px-4 py-1.5 rounded-lg font-label-md text-[12px] uppercas
  * signed-in users get their identity chip with a sign-out action.
  */
 export default function Navbar() {
-  const { user, isAuthenticated, isDriver, logout } = useAuth()
+  const { user, isAuthenticated, isDriver, isAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [unread, setUnread] = useState(0)
+
+  // Global unread badge — same feed as My Bookings' activity panel. Refreshes
+  // on navigation and on the shared 'enroute-notif-refresh' event so actions
+  // like "Mark all read" clear the navbar instantly, without a reload.
+  const refreshUnread = useCallback(() => {
+    if (!isAuthenticated) {
+      setUnread(0)
+      return
+    }
+    api
+      .get('/notifications/mine')
+      .then((res) => setUnread(res.data?.unread_count || 0))
+      .catch(() => {
+        /* non-fatal — badge just stays as-is */
+      })
+  }, [isAuthenticated])
+
+  useEffect(() => {
+    refreshUnread()
+  }, [refreshUnread, location.pathname])
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+    window.addEventListener('enroute-notif-refresh', refreshUnread)
+    return () => window.removeEventListener('enroute-notif-refresh', refreshUnread)
+  }, [isAuthenticated, refreshUnread])
 
   const onMarketplace = location.pathname === '/'
   const onBookings = location.pathname === '/bookings'
+  const onProfile = location.pathname === '/profile'
 
   const initials = (user?.name || 'ER')
     .split(' ')
@@ -70,6 +99,9 @@ export default function Navbar() {
             {isDriver && (
               <a href="/driver" onClick={go('/driver')} className={pillClass(location.pathname === '/driver')}>Driver Cockpit</a>
             )}
+            {isAdmin && (
+              <a href="/admin" onClick={go('/admin')} className={pillClass(location.pathname === '/admin')}>Operations</a>
+            )}
           </nav>
         </div>
 
@@ -81,6 +113,24 @@ export default function Navbar() {
 
           {isAuthenticated ? (
             <>
+              <Link
+                to="/bookings#activity"
+                data-testid="nav-notif-bell"
+                title="Notifications — your activity feed lives on My Bookings"
+                aria-label={`Notifications${unread > 0 ? ` (${unread} unread)` : ''}`}
+                onClick={() => setMenuOpen(false)}
+                className="relative w-9 h-9 rounded-lg border flex items-center justify-center transition-colors bg-surface-container-lowest border-outline-variant/40 text-on-surface-variant hover:text-on-surface"
+              >
+                <span className="material-symbols-outlined text-[20px]">notifications</span>
+                {unread > 0 && (
+                  <span
+                    data-testid="nav-notif-badge"
+                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-error text-white font-label-sm text-[9.5px] uppercase font-bold flex items-center justify-center shadow-sm"
+                  >
+                    {unread > 9 ? '9+' : unread}
+                  </span>
+                )}
+              </Link>
               <div className="hidden sm:flex items-center gap-2.5 pl-1">
                 <div className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-[14px]">
                   {initials}
@@ -90,10 +140,23 @@ export default function Navbar() {
                     {user?.name || 'Operator'}
                   </span>
                   <span className="font-label-sm text-[10px] text-on-surface-variant uppercase">
-                    {isDriver ? 'Driver' : 'Shipper'}
+                    {isDriver ? 'Driver' : isAdmin ? 'Operations' : 'Shipper'}
                   </span>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => navigate('/profile')}
+                title="My profile & trust summary"
+                aria-label="My profile"
+                className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors ${
+                  onProfile
+                    ? 'bg-primary-fixed text-on-primary-fixed border-primary-fixed'
+                    : 'bg-surface-container-lowest border-outline-variant/40 text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[20px]">account_circle</span>
+              </button>
               <button
                 type="button"
                 onClick={handleSignOut}
@@ -134,9 +197,14 @@ export default function Navbar() {
         <div className="xl:hidden border-t border-outline-variant/30 bg-surface px-4 py-3 flex flex-col gap-1" data-testid="mobile-nav">
           <a href="/" onClick={go('/')} className={pillClass(onMarketplace) + ' w-full text-left py-2'}>Book Capacity</a>
           <a href="/bookings" onClick={go('/bookings')} className={pillClass(onBookings) + ' w-full text-left py-2'}>My Bookings</a>
-          {isDriver && (
-            <a href="/driver" onClick={go('/driver')} className={pillClass(location.pathname === '/driver') + ' w-full text-left py-2'}>Driver Cockpit</a>
-          )}
+          {isAuthenticated && (
+            <a href="/profile" onClick={go('/profile')} className={pillClass(onProfile) + ' w-full text-left py-2'}>My Profile</a>
+          )}          {isDriver && (
+              <a href="/driver" onClick={go('/driver')} className={pillClass(location.pathname === '/driver') + ' w-full text-left py-2'}>Driver Cockpit</a>
+            )}
+          {isAdmin && (
+              <a href="/admin" onClick={go('/admin')} className={pillClass(location.pathname === '/admin') + ' w-full text-left py-2'}>Operations Panel</a>
+            )}
           {isAuthenticated && (
             <button type="button" onClick={handleSignOut} className="text-left px-4 py-2 rounded-lg font-label-md text-[12px] uppercase text-rose-700 hover:bg-rose-50 font-bold">
               Sign Out

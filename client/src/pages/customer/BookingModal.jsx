@@ -19,6 +19,8 @@ export default function BookingModal({ listing, open, onClose, onBooked }) {
     goods_description: '',
     estimated_weight: '',
   })
+  const [cargoDeclared, setCargoDeclared] = useState(false)
+  const [cargoProofRef, setCargoProofRef] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [confirmedBooking, setConfirmedBooking] = useState(null)
 
@@ -27,12 +29,22 @@ export default function BookingModal({ listing, open, onClose, onBooked }) {
   const driverPhone = listing.contact_phone || listing.driver?.phone || ''
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const fare = estimateFare(listing)
-  const isValid = form.pickup_location && form.drop_location && form.goods_description && form.estimated_weight
+  const isValid =
+    form.pickup_location &&
+    form.drop_location &&
+    form.goods_description &&
+    form.estimated_weight &&
+    cargoDeclared
 
   const submit = async () => {
     setSubmitting(true)
     try {
-      const res = await api.post('/bookings/', { route_id: listing.id, ...form })
+      const res = await api.post('/bookings/', {
+        route_id: listing.id,
+        ...form,
+        cargo_declared: cargoDeclared,
+        cargo_proof_ref: cargoProofRef.trim() || undefined,
+      })
       setConfirmedBooking(res.data)
       toast.success('Booking request sent to driver!')
       onBooked?.()
@@ -134,6 +146,34 @@ export default function BookingModal({ listing, open, onClose, onBooked }) {
                   Full-deck flat rate available: ₹{Number(listing.flat_rate).toLocaleString('en-IN')}
                 </p>
               )}
+            </div>
+
+            {/* Lawful-cargo declaration (required — mirrors the driver's listing attestation) */}
+            <div className="p-3 rounded-lg bg-surface-container-low border border-outline-variant/40">
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 w-4 h-4 accent-[#0051d5] cursor-pointer"
+                  checked={cargoDeclared}
+                  onChange={(e) => setCargoDeclared(e.target.checked)}
+                />
+                <span className="text-[12px] leading-snug text-on-surface">
+                  <strong className="font-bold">Cargo declaration (required):</strong> I declare that the goods in
+                  this request are lawful, properly documented, and that I hold valid paperwork for their transport.
+                  The driver sees this declaration <em>before</em> accepting, and a false declaration can lead to
+                  account suspension.
+                </span>
+              </label>
+              <input
+                className={`${inputCls} mt-2`}
+                maxLength={120}
+                placeholder="Document ref (optional) — e.g. e-way bill / invoice no."
+                value={cargoProofRef}
+                onChange={(e) => setCargoProofRef(e.target.value)}
+              />
+              <p className="text-[11px] text-on-surface-variant mt-1">
+                Shown to the driver reviewing your request and to Enroute operations only.
+              </p>
             </div>
 
             {/* Honest note */}

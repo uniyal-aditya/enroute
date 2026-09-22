@@ -6,25 +6,29 @@ import Footer from './components/Footer'
 import CustomerMarketplace from './pages/CustomerMarketplace'
 import DriverDashboard from './pages/DriverDashboard'
 import MyBookings from './pages/MyBookings'
+import Profile from './pages/Profile'
 import Auth from './pages/Auth'
+import AdminPanel from './pages/AdminPanel'
 import NotFound from './pages/NotFound'
 
+function AuthChecking() {
+  return (
+    <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      <p className="text-xs font-semibold text-on-surface-variant uppercase tracking-widest">Checking session…</p>
+    </div>
+  )
+}
+
 /**
- * Real JWT auth gates the app:
- *   RequireAuth  → must be signed in (redirects to /auth, preserving the target)
- *   RequireRole  → must have the given role (drivers get /driver, shippers get /)
+ * Route guards — the frontend layer only. Every protected API mirrors these
+ * checks server-side (require_customer / require_driver / require_admin +
+ * account-status enforcement in dependencies/auth.py).
  */
 function RequireAuth({ children }) {
   const { user, loading } = useAuth()
   const location = useLocation()
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest">Checking session…</p>
-      </div>
-    )
-  }
+  if (loading) return <AuthChecking />
   if (!user) {
     return <Navigate to={`/auth?next=${encodeURIComponent(location.pathname)}`} replace />
   }
@@ -34,22 +38,19 @@ function RequireAuth({ children }) {
 function RequireRole({ role, children }) {
   const { user, loading } = useAuth()
   const location = useLocation()
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest">Checking session…</p>
-      </div>
-    )
-  }
+  if (loading) return <AuthChecking />
   if (!user) {
     return <Navigate to={`/auth?next=${encodeURIComponent(location.pathname)}`} replace />
   }
   if (user.role !== role) {
-    return <Navigate to={user.role === 'DRIVER' ? '/driver' : '/'} replace />
+    // Backend mirrors this: role-scoped endpoints 403 for the wrong role.
+    const home = user.role === 'DRIVER' ? '/driver' : user.role === 'ADMIN' ? '/admin' : '/'
+    return <Navigate to={location.pathname.startsWith('/admin') ? home : home} replace />
   }
   return children
 }
+
+const RequireAdmin = ({ children }) => <RequireRole role="ADMIN">{children}</RequireRole>
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -61,14 +62,14 @@ function ScrollToTop() {
 
 function Shell({ children }) {
   const { pathname } = useLocation()
-  // The driver cockpit renders its own chrome (header + bottom nav on mobile,
-  // full-width dashboard grid on desktop) — the customer web shell stays off it.
-  const isDriverCockpit = pathname.startsWith('/driver')
+  // Driver cockpit and admin panel render their own chrome (the customer
+  // web shell — fixed navbar + footer — stays off them).
+  const ownChrome = pathname.startsWith('/driver') || pathname.startsWith('/admin')
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
-      {!isDriverCockpit && <Navbar />}
-      <main className={isDriverCockpit ? 'flex-1 w-full' : 'flex-1 w-full pt-20'}>{children}</main>
-      {!isDriverCockpit && <Footer />}
+      {!ownChrome && <Navbar />}
+      <main className={ownChrome ? 'flex-1 w-full' : 'flex-1 w-full pt-20'}>{children}</main>
+      {!ownChrome && <Footer />}
     </div>
   )
 }
@@ -96,11 +97,27 @@ function AppRoutes() {
             }
           />
           <Route
+            path="/profile"
+            element={
+              <RequireAuth>
+                <Profile />
+              </RequireAuth>
+            }
+          />
+          <Route
             path="/driver"
             element={
               <RequireRole role="DRIVER">
                 <DriverDashboard />
               </RequireRole>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <RequireAdmin>
+                <AdminPanel />
+              </RequireAdmin>
             }
           />
           <Route path="*" element={<NotFound />} />

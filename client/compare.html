@@ -17,10 +17,20 @@
   .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-weight: 700; margin-right: 6px; }
   .ref-tag { background: #7c3aed; color: #ede9fe; }
   .live-tag { background: #ea580c; color: #ffedd5; }
+  .pass { display: inline-block; padding: 2px 10px; border-radius: 4px; margin-right: 8px; text-decoration: none; font-weight: 700; }
+  .pass.on { background: #ea580c; color: #ffedd5; }
+  .pass.off { background: #334155; color: #cbd5e1; }
+  .hint { color: #94a3b8; padding: 24px 0; }
 </style>
 </head>
 <body>
 <h1>ENROUTE — Stitch Reference (left/purple) vs Live App (right/orange)</h1>
+
+<p>
+  <a class="pass" id="pass-driver" href="?role=DRIVER">DRIVER PASS</a>
+  <a class="pass" id="pass-customer" href="?role=CUSTOMER">CUSTOMER PASS</a>
+  <span class="hint">One role per pass — both frames share the browser's localStorage, so the live frames would otherwise sign in as whoever logged in last.</span>
+</p>
 
 <h2>1. DRIVER — Active Trip Cockpit (mobile 390px)</h2>
 <div class="row">
@@ -35,6 +45,7 @@
     <span class="tag live-tag">LIVE /driver</span>
     <div class="frame-wrap" id="driver-wrap" style="width:193px; height:600px;">
       <iframe id="driver-frame" width="390" height="3200"></iframe>
+      <div class="hint" id="driver-hint" style="display:none;">Switch to the DRIVER pass to render this frame.</div>
     </div>
     <p>live app 390w (top 3200px)</p>
   </div>
@@ -50,15 +61,27 @@
     <p>reference 1198×1600</p>
   </div>
   <div class="cell">
-    <span class="tag live-tag">LIVE /routes</span>
+    <span class="tag live-tag">LIVE /</span>
     <div class="frame-wrap" id="routes-wrap" style="width:246px; height:560px;">
       <iframe id="routes-frame" width="1198" height="2900"></iframe>
+      <div class="hint" id="routes-hint" style="display:none;">Switch to the CUSTOMER pass to render this frame.</div>
     </div>
     <p>live app 1198w (top 2900px)</p>
   </div>
 </div>
 
 <script>
+// Real JWT auth, one role per pass (?role=DRIVER|CUSTOMER, default DRIVER).
+// The PARENT logs in via the same-origin /api proxy and seeds
+// localStorage['enroute_token'] BEFORE creating the frame — the frames share
+// this origin's storage, so they inherit the session. No per-frame logins.
+const params = new URLSearchParams(location.search);
+const role = (params.get('role') || 'DRIVER').toUpperCase();
+const liveRole = role === 'CUSTOMER' ? 'CUSTOMER' : 'DRIVER';
+
+document.getElementById('pass-driver').className = 'pass ' + (liveRole === 'DRIVER' ? 'on' : 'off');
+document.getElementById('pass-customer').className = 'pass ' + (liveRole === 'CUSTOMER' ? 'on' : 'off');
+
 function scaleFrame(id, wrapId) {
   const f = document.getElementById(id);
   const wrap = document.getElementById(wrapId);
@@ -75,14 +98,32 @@ function scaleFrame(id, wrapId) {
 scaleFrame('driver-frame', 'driver-wrap');
 scaleFrame('routes-frame', 'routes-wrap');
 
-// deterministic roles: driver frame = DRIVER, routes frame = CUSTOMER
-try { localStorage.setItem('enroute_guest', JSON.stringify({ name: 'Pooja Verma', role: 'DRIVER', email: 'customer@enroute.com' })); } catch (e) {}
-document.getElementById('driver-frame').src = '/driver';
-</script>
-<script>
-// routes frame needs CUSTOMER role; set after driver frame nav consumed the driver role,
-// so use a srcdoc bootstrap that sets role then redirects.
-document.getElementById('routes-frame').srcdoc = '<!doctype html><script>try{localStorage.setItem("enroute_guest",JSON.stringify({name:"Pooja Verma",role:"CUSTOMER",email:"customer@enroute.com"}))}catch(e){}location.replace("/routes");<\/script>';
+const creds = liveRole === 'DRIVER'
+  ? { email: 'driver@enroute.com', password: 'Driver123!' }
+  : { email: 'customer@enroute.com', password: 'Customer123!' };
+
+fetch('/api/auth/login', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(creds),
+})
+  .then((r) => r.json())
+  .then((d) => {
+    if (!d.access_token) throw new Error('login failed');
+    localStorage.setItem('enroute_token', d.access_token);
+    if (liveRole === 'DRIVER') {
+      document.getElementById('driver-frame').src = '/driver';
+      document.getElementById('routes-frame').style.display = 'none';
+      document.getElementById('routes-hint').style.display = 'block';
+    } else {
+      document.getElementById('routes-frame').src = '/';
+      document.getElementById('driver-frame').style.display = 'none';
+      document.getElementById('driver-hint').style.display = 'block';
+    }
+  })
+  .catch(() => {
+    document.querySelectorAll('.hint').forEach((h) => { h.textContent = 'Backend login failed — is the API running on :8000?'; h.style.display = 'block'; });
+  });
 </script>
 </body>
 </html>

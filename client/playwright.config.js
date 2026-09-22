@@ -7,8 +7,8 @@
  *   - FastAPI backend on 127.0.0.1:8010 (separate SQLite test DB copy)
  *   - Vite dev server on 127.0.0.1:5178 (proxies /api → :8010)
  *
- * Auth is the app's demo mode: localStorage profile `enroute_guest`
- * { name, role, email } → axios sends X-Demo-Role per request.
+ * Auth: real JWT flow — the spec logs in via POST /api/auth/login and seeds
+ * `enroute_token` in localStorage (see tests/smoke.spec.js loginAs helper).
  */
 import { defineConfig, devices } from '@playwright/test'
 import fs from 'node:fs'
@@ -49,7 +49,12 @@ export default defineConfig({
       cwd: path.join(repoRoot, 'server'),
       url: `${API_BASE}/api/routes/`,
       reuseExistingServer: false,
-      env: { DATABASE_URL: `sqlite:///${TEST_DB.replace(/\\/g, '/')}` },
+      env: {
+        DATABASE_URL: `sqlite:///${TEST_DB.replace(/\\/g, '/')}`,
+        // No SMS gateway in tests: echo OTP codes in responses so the login
+        // flow is testable end-to-end (dev-only flag, never for production).
+        OTP_DEV_ECHO: 'true',
+      },
       timeout: 60_000,
     },
     {

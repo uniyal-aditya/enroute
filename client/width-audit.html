@@ -16,10 +16,18 @@
 <div id="out"></div>
 <div class="frame-wrap" id="frames"></div>
 <script>
+// The audit runs in TWO sequential passes because all frames on this page share
+// one localStorage (same origin): 12 concurrent logins would clobber each other's
+// JWT. Pass 1 (?role=DRIVER): the parent logs in as the driver once, seeds
+// localStorage['enroute_token'], then opens 6 driver-cockpit frames. When done it
+// stores the results and reloads as ?role=CUSTOMER for the 6 marketplace frames.
+// Frames never log in themselves — no races, everything stays same-origin.
 const WIDTHS = [320, 360, 390, 768, 1024, 1440];
 // The preview pane is ~536px wide. Wider frames are laid out at full internal
 // width and visually scaled down with a transform (layout is unaffected).
 const MAXVIS = 500;
+const params = new URLSearchParams(location.search);
+const role = (params.get('role') || 'DRIVER').toUpperCase();
 const results = [];
 const host = document.getElementById('frames');
 let pending = 0;
@@ -55,7 +63,7 @@ function closeTopModal(win) {
   return false;
 }
 
-function makeFrame(label, path, role, w, steps) {
+function makeFrame(label, path, w, steps) {
   const h = w > 700 ? 1500 : 1100;
   const s = Math.min(1, MAXVIS / w);
   const f = document.createElement('iframe');
@@ -82,10 +90,7 @@ function makeFrame(label, path, role, w, steps) {
     win.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
     setTimeout(() => { try { steps(win, doc, win.innerWidth, errors); } catch (err) { report(label, { vw: win.innerWidth, docW: -1, overflow: true, offenders: ['AUDIT-ERROR: ' + err.message] }); settle(); } }, 3500);
   }, { once: true });
-  f.srcdoc = `<!doctype html><script>
-    try { localStorage.setItem('enroute_guest', JSON.stringify({ name: 'Audit User', role: '${role}' })); } catch (e) {}
-    location.replace('${path}');
-  <\/script>`;
+  f.src = path;
 }
 
 function report(label, a) {
@@ -97,13 +102,25 @@ function report(label, a) {
 }
 
 function render() {
-  document.getElementById('out').innerHTML = results.map((r) => `<pre>${r}</pre>`).join('<hr style="border-color:#334155">');
+  // Combined view: keep both passes' results side by side.
+  const driver = role === 'DRIVER' ? results : JSON.parse(sessionStorage.getItem('audit_results_DRIVER') || '[]');
+  const customer = role === 'CUSTOMER' ? results : JSON.parse(sessionStorage.getItem('audit_results_CUSTOMER') || '[]');
+  const all = [...driver, ...customer];
+  document.getElementById('out').innerHTML = all.map((r) => `<pre>${r}</pre>`).join('<hr style="border-color:#334155">');
 }
 
 function settle() { pending--; if (pending === 0) finish(); }
 
 function finish() {
-  document.getElementById('status').innerHTML = '<span class="ok">AUDIT-DONE</span> — ' + results.length + ' checks';
+  sessionStorage.setItem('audit_results_' + role, JSON.stringify(results));
+  render();
+  if (role === 'DRIVER') {
+    document.getElementById('status').textContent = 'DRIVER PASS DONE — reloading for CUSTOMER pass…';
+    setTimeout(() => location.replace('?role=CUSTOMER'), 400);
+  } else {
+    const all = results.length + JSON.parse(sessionStorage.getItem('audit_results_DRIVER') || '[]').length;
+    document.getElementById('status').innerHTML = '<span class="ok">AUDIT-DONE</span> — ' + all + ' checks (driver + customer passes)';
+  }
 }
 
 // Wait for a button to appear (data may still be loading), then click it.
@@ -113,58 +130,78 @@ function clickWhenReady(win, match, cb, tries) {
   setTimeout(() => clickWhenReady(win, match, cb, (tries || 0) + 1), 900);
 }
 
-// ---- driver cockpit: base + 3 modals ----
-WIDTHS.forEach((w) => {
-  pending++;
-  makeFrame(`driver @${w} [base]`, '/driver', 'DRIVER', w, (win, doc, vw, errors) => {
-    report(`driver @${w} [base]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
-
-    clickWhenReady(win, (t) => t.includes('UPDATE TRIP STATUS'), (found) => {
-      if (!found) { report(`driver @${w} [status-modal]`, { vw, docW: -1, overflow: false, offenders: ['(UPDATE TRIP STATUS not found)'] }); return issueStep(); }
-      setTimeout(() => {
-        report(`driver @${w} [status-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
-        closeTopModal(win);
-        issueStep();
-      }, 500);
-    });
-    function issueStep() {
-      clickWhenReady(win, (t) => t.includes('REPORT ISSUE'), (found) => {
-        if (!found) { report(`driver @${w} [issue-modal]`, { vw, docW: -1, overflow: false, offenders: ['(REPORT ISSUE not found)'] }); return shipmentStep(); }
-        setTimeout(() => {
-          report(`driver @${w} [issue-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
-          closeTopModal(win);
-          shipmentStep();
-        }, 500);
-      });
-    }
-    function shipmentStep() {
-      clickWhenReady(win, (t) => t === 'VIEW DETAILS', (found) => {
-        if (!found) { report(`driver @${w} [shipment-modal]`, { vw, docW: -1, overflow: false, offenders: ['(no onboard shipments)'] }); return settle(); }
-        setTimeout(() => {
-          report(`driver @${w} [shipment-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
-          closeTopModal(win);
-          settle();
-        }, 500);
-      });
-    }
+async function seedToken() {
+  const creds = role === 'DRIVER'
+    ? { email: 'driver@enroute.com', password: 'Driver123!' }
+    : { email: 'customer@enroute.com', password: 'Customer123!' };
+  const r = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(creds),
   });
-});
+  const d = await r.json();
+  if (!d.access_token) throw new Error('login failed: ' + JSON.stringify(d).slice(0, 120));
+  localStorage.setItem('enroute_token', d.access_token);
+}
 
-// ---- customer marketplace: base + booking modal ----
-WIDTHS.forEach((w) => {
-  pending++;
-  makeFrame(`routes @${w} [base]`, '/routes', 'CUSTOMER', w, (win, doc, vw, errors) => {
-    report(`routes @${w} [base]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+seedToken().then(() => {
+  if (role === 'DRIVER') {
+    // ---- driver cockpit: base + 3 modals ----
+    WIDTHS.forEach((w) => {
+      pending++;
+      makeFrame(`driver @${w} [base]`, '/driver', w, (win, doc, vw, errors) => {
+        report(`driver @${w} [base]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
 
-    clickWhenReady(win, (t) => t.includes('BOOK CAPACITY'), (found) => {
-      if (!found) { report(`routes @${w} [booking-modal]`, { vw, docW: -1, overflow: false, offenders: ['(BOOK CAPACITY button not found)'] }); return settle(); }
-      setTimeout(() => {
-        report(`routes @${w} [booking-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
-        closeTopModal(win);
-        settle();
-      }, 500);
+        clickWhenReady(win, (t) => t.includes('UPDATE TRIP STATUS'), (found) => {
+          if (!found) { report(`driver @${w} [status-modal]`, { vw, docW: -1, overflow: false, offenders: ['(UPDATE TRIP STATUS not found)'] }); return issueStep(); }
+          setTimeout(() => {
+            report(`driver @${w} [status-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+            closeTopModal(win);
+            issueStep();
+          }, 500);
+        });
+        function issueStep() {
+          clickWhenReady(win, (t) => t.includes('REPORT ISSUE'), (found) => {
+            if (!found) { report(`driver @${w} [issue-modal]`, { vw, docW: -1, overflow: false, offenders: ['(REPORT ISSUE not found)'] }); return shipmentStep(); }
+            setTimeout(() => {
+              report(`driver @${w} [issue-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+              closeTopModal(win);
+              shipmentStep();
+            }, 500);
+          });
+        }
+        function shipmentStep() {
+          clickWhenReady(win, (t) => t === 'VIEW DETAILS', (found) => {
+            if (!found) { report(`driver @${w} [shipment-modal]`, { vw, docW: -1, overflow: false, offenders: ['(no onboard shipments)'] }); return settle(); }
+            setTimeout(() => {
+              report(`driver @${w} [shipment-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+              closeTopModal(win);
+              settle();
+            }, 500);
+          });
+        }
+      });
     });
-  });
+  } else {
+    // ---- customer marketplace: base + booking modal ----
+    WIDTHS.forEach((w) => {
+      pending++;
+      makeFrame(`marketplace @${w} [base]`, '/', w, (win, doc, vw, errors) => {
+        report(`marketplace @${w} [base]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+
+        clickWhenReady(win, (t) => t.includes('BOOK CAPACITY'), (found) => {
+          if (!found) { report(`marketplace @${w} [booking-modal]`, { vw, docW: -1, overflow: false, offenders: ['(BOOK CAPACITY button not found)'] }); return settle(); }
+          setTimeout(() => {
+            report(`marketplace @${w} [booking-modal]`, { ...auditFrame(win, doc, vw), offenders: [...auditFrame(win, doc, vw).offenders, ...errors] });
+            closeTopModal(win);
+            settle();
+          }, 500);
+        });
+      });
+    });
+  }
+}).catch((e) => {
+  document.getElementById('status').innerHTML = '<span class="bad">AUDIT-BOOT-FAILED</span> — ' + esc(e.message);
 });
 
 setTimeout(() => { if (pending > 0) { document.getElementById('status').textContent = 'AUDIT STILL RUNNING (' + pending + ')'; } }, 60000);

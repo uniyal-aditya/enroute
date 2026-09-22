@@ -11,6 +11,7 @@ import ShipmentSection from './driver/ShipmentCard.jsx'
 import RouteAlert from './driver/RouteAlert.jsx'
 import DriverBottomNav from './driver/DriverBottomNav.jsx'
 import { StatusModal, ShipmentModal, IssueModal } from './driver/CockpitModals.jsx'
+import HandoffModal from './driver/HandoffModal.jsx'
 import { useCockpitToast, ToastBanner } from './driver/CockpitToast.jsx'
 import { CapacityTab, BookingsTab, ProfileTab } from './driver/DriverTabs.jsx'
 import { DEMO_TELEMETRY, DEMO_ROUTE_ALERT, DEMO_SHIPMENTS } from './driver/demoData'
@@ -46,6 +47,8 @@ export default function DriverDashboard() {
   /* ----------------------------- App state ----------------------------- */
 
   const [activeTab, setActiveTab] = useState('home')
+  const [bellOpen, setBellOpen] = useState(false)
+  const [driverNotifs, setDriverNotifs] = useState(null) // { unread_count, items }
 
   // API data
   const [myListings, setMyListings] = useState([])
@@ -58,6 +61,7 @@ export default function DriverDashboard() {
   const [alternateRouteActive, setAlternateRouteActive] = useState(false)
 
   // Modals
+  const [handoffModal, setHandoffModal] = useState(null)
   const [statusModalOpen, setStatusModalOpen] = useState(false)
   const [issueModalOpen, setIssueModalOpen] = useState(false)
   const [shipmentModalData, setShipmentModalData] = useState(null)
@@ -83,6 +87,11 @@ export default function DriverDashboard() {
     } finally {
       setLoading(false)
     }
+    // Driver notification feed — operations decisions on listings, etc.
+    api
+      .get('/notifications/mine')
+      .then((res) => setDriverNotifs(res.data))
+      .catch(() => setDriverNotifs({ unread_count: 0, items: [] }))
   }
 
   useEffect(() => {
@@ -142,9 +151,29 @@ export default function DriverDashboard() {
     showToast(`Trip status updated: ${statusLabel}`, 'satellite_alt')
   }
 
-  const handleIssueSelect = (issueLabel) => {
+  // Issue types (cockpit modal) → reports API categories. Road/operational
+  // issues are filed against the driver's active route so operations can see
+  // them with full context.
+  const ISSUE_CATEGORY_MAP = {
+    'Tyre / Breakdown': 'BREAKDOWN',
+    'Road Blocked': 'ROAD_BLOCKED',
+    'Toll Gate Delay': 'TOLL_DELAY',
+    'RTO / Checkpost': 'CHECKPOST',
+  }
+
+  const handleIssueSelect = async (issueLabel) => {
     closeModals()
-    showToast(`Issue recorded: ${issueLabel}`, 'warning')
+    try {
+      await api.post('/reports/', {
+        category: ISSUE_CATEGORY_MAP[issueLabel] || 'OTHER',
+        title: issueLabel,
+        description: `Reported from the driver cockpit for the active route${activeTrip ? ` ${activeTrip.origin} ➔ ${activeTrip.destination}` : ''}.`,
+        route_id: activeTrip?.id || undefined,
+      })
+      showToast(`Issue recorded — operations notified: ${issueLabel}`, 'warning')
+    } catch (err) {
+      showToast(getApiError(err, 'Could not record the issue'), 'warning')
+    }
   }
 
   const handleToggleAlternateRoute = () => {
@@ -174,23 +203,37 @@ export default function DriverDashboard() {
     closeModals()
   }
 
-  // Advance a confirmed consignment to its next real stage (POST /bookings/{id}/advance).
+  // Parcel handoff verification: the driver enters the 6-digit code shown
+  // by the shipper (pickup) or recipient (delivery) to advance a shipment.
   const handleAdvanceBooking = async (bookingId, cargoLabel = 'Consignment') => {
     if (bookingId == null) return
+    const shipment = driverBookings.find((b) => b.id === bookingId)
+    const isDelivery = shipment?.status === 'IN_TRANSIT'
+    setHandoffModal({
+      bookingId,
+      cargoLabel,
+      kind: isDelivery ? 'delivery' : 'pickup',
+    })
+  }
+
+  const submitHandoffCode = async (bookingId, kind, code) => {
     setAdvancingId(bookingId)
     try {
-      const res = await api.post(`/bookings/${bookingId}/advance`)
-      const isDelivered = res.data?.status === 'COMPLETED'
+      const res = await api.post(`/bookings/${bookingId}/verify-${kind}`, { code })
+      const delivered = res.data?.status === 'COMPLETED'
       showToast(
-        isDelivered
-          ? `${cargoLabel} delivered — handover complete`
-          : `Transit started for ${cargoLabel} — shipper notified`,
-        isDelivered ? 'task_alt' : 'local_shipping'
+        delivered
+          ? 'Delivery verified — consignment complete'
+          : 'Pickup code verified — transit started',
+        delivered ? 'task_alt' : 'local_shipping'
       )
+      setHandoffModal(null)
       setShipmentModalData(null)
       await loadData()
+      // Keep the (customer) navbar bell in sync if a booking decision just read it
+      window.dispatchEvent(new Event('enroute-notif-refresh'))
     } catch (err) {
-      toast.error(getApiError(err, 'Could not update shipment status'))
+      throw new Error(getApiError(err, 'Could not verify the code'))
     } finally {
       setAdvancingId(null)
     }
@@ -200,7 +243,7 @@ export default function DriverDashboard() {
     handleAdvanceBooking(shipment?.bookingId, shipment?.cargoId || 'Consignment')
 
   const handleBellClick = () => {
-    showToast(DEMO_ROUTE_ALERT.bellToast, 'warning')
+    setBellOpen((v) => !v)
   }
 
   const handleAcceptMoreLoads = () => {
@@ -303,8 +346,84 @@ export default function DriverDashboard() {
         name={driverName}
         corridorLabel={headerLabel}
         onBellClick={handleBellClick}
+        unreadCount={driverNotifs?.unread_count || 0}
         onSignOut={handleSignOut}
       />
+
+      {/* Notifications dropdown — operations decisions on listings, etc. */}
+      {bellOpen && driverNotifs && (
+        <div className="fixed top-16 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden">
+          <div className="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between">
+            <span className="font-label-md text-[11px] uppercase font-bold text-slate-700 flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-[16px]">notifications_active</span>
+              Notifications
+            </span>
+            {driverNotifs.unread_count > 0 && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const res = await api.post('/notifications/mark-read', {})
+                    setDriverNotifs(res.data)
+                  } catch {
+                    /* non-fatal */
+                  }
+                }}
+                className="font-label-sm text-[10px] uppercase font-bold text-orange-700 hover:underline"
+              >
+                Mark all read
+              </button>
+            )}
+          </div>
+          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+            {driverNotifs.items.length === 0 && (
+              <p className="px-3.5 py-6 text-center font-body-md text-[12px] text-slate-500">
+                No notifications yet — booking requests, listing decisions and report updates appear here.
+              </p>
+            )}
+            {driverNotifs.items.slice(0, 10).map((n) => (
+              <div key={n.id} className={`px-3.5 py-2.5 ${n.is_read ? '' : 'bg-orange-50/60'}`}>
+                <div className="flex items-start gap-2">
+                  <span
+                    className={`material-symbols-outlined text-[16px] mt-0.5 ${
+                      n.type === 'LISTING_STATUS'
+                        ? n.title.includes('live')
+                          ? 'text-emerald-600'
+                          : n.title.includes('rejected')
+                          ? 'text-rose-600'
+                          : 'text-amber-600'
+                        : n.type === 'BOOKING_REQUEST'
+                        ? 'text-orange-600'
+                        : n.type === 'REPORT_STATUS'
+                        ? 'text-rose-600'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {
+                      n.type === 'LISTING_STATUS'
+                        ? 'storefront'
+                        : n.type === 'BOOKING_REQUEST'
+                        ? 'inbox'
+                        : n.type === 'REPORT_STATUS'
+                        ? 'gavel'
+                        : n.type === 'BOOKING_STATUS'
+                        ? 'receipt_long'
+                        : 'notifications'
+                    }
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-label-md text-[12px] font-bold text-slate-900 leading-snug">{n.title}</p>
+                    {n.body && <p className="font-body-md text-[11px] text-slate-600 mt-0.5">{n.body}</p>}
+                    <span className="font-code-telemetry text-[9.5px] text-slate-400">
+                      {n.created_at ? new Date(n.created_at).toLocaleString() : ''}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Desktop top tab bar (hidden on mobile — bottom nav instead) */}
       <div className="hidden md:block sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
@@ -397,6 +516,12 @@ export default function DriverDashboard() {
         open={issueModalOpen}
         onClose={closeModals}
         onSelect={handleIssueSelect}
+      />
+      <HandoffModal
+        data={handoffModal}
+        onClose={() => setHandoffModal(null)}
+        onSubmit={submitHandoffCode}
+        busy={advancingId != null}
       />
 
       <ToastBanner toast={cockpitToast} />

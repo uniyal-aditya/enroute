@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import Base, engine
 from app import models  # noqa: F401 - ensures models are registered on Base before create_all
-from app.routers import auth, listings, bookings, seed
+from app.routers import auth, listings, bookings, seed, reports, admin, notifications, outbound
 
 # NOTE: dev databases are managed by Alembic (001 → 002). create_all is kept
 # only as a safety net for brand-new SQLite files; it never alters tables.
@@ -18,6 +18,18 @@ try:
         seed_database(db_session)
 except Exception as e:
     print(f"[Enroute DB Startup Notice] {e}")
+
+# Declaration expiry sweep — re-queues listings whose lawful-cargo
+# attestation is older than DECLARATION_EXPIRY_DAYS. Runs at startup (the
+# app is the scheduler in this deployment); also triggerable by admins.
+from app.services.declaration_expiry import expire_stale_declarations
+try:
+    with SessionLocal() as db_session:
+        result = expire_stale_declarations(db_session)
+        if result["expired"]:
+            print(f"[Enroute Declaration Expiry] {result}")
+except Exception as e:
+    print(f"[Enroute Declaration Expiry Notice] {e}")
 
 app = FastAPI(
     title="Enroute Logistics API",
@@ -40,6 +52,10 @@ app.include_router(listings.router)
 # Alias for legacy /api/listings calls
 app.include_router(listings.router, prefix="/api/listings", include_in_schema=False)
 app.include_router(bookings.router)
+app.include_router(reports.router)
+app.include_router(notifications.router)
+app.include_router(outbound.router)
+app.include_router(admin.router)
 app.include_router(seed.router)
 
 

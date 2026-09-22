@@ -22,28 +22,43 @@ class Settings:
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))
 
     # --------------------------------------------------------------------------
-    # DEMO_MODE — legacy hackathon showcase fallback. When True, protected
-    # endpoints map unauthenticated requests to the pre-seeded demo accounts
-    # based on the X-Demo-Role header — i.e. EVERY visitor shares one account.
-    #
-    # Default is False: the app now uses real JWT auth (email+password and
-    # Google Sign-In). Set DEMO_MODE=true only for the offline demo mode.
-    # --------------------------------------------------------------------------
-    DEMO_MODE: bool = os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes")
-
-    # Demo user emails — must match the accounts seeded in routers/seed.py
-    DEMO_DRIVER_EMAIL: str = os.getenv("DEMO_DRIVER_EMAIL", "driver@enroute.com")
-    DEMO_CUSTOMER_EMAIL: str = os.getenv("DEMO_CUSTOMER_EMAIL", "customer@enroute.com")
-
-    # --------------------------------------------------------------------------
     # Google Sign-In (One Tap / GSI button). The frontend receives the Google
     # ID token; this backend verifies it against GOOGLE_CLIENT_ID before
     # issuing the app's own JWT. Leave unset to disable the Google button.
     # --------------------------------------------------------------------------
     GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "")
 
+    # --------------------------------------------------------------------------
+    # OTP dev echo — ONLY for local development / judge demos. This build has
+    # no SMS gateway wired; when true, /api/auth/otp/request returns the code
+    # in the response (clearly labelled dev_code) so the flow is testable.
+    # Never enable in production: wire a real SMS provider instead.
+    # --------------------------------------------------------------------------
+    OTP_DEV_ECHO: bool = os.getenv("OTP_DEV_ECHO", "").lower() in ("1", "true", "yes")
+
     # CORS origins read from the Railway env var (comma-separated).
     CORS_ORIGINS: str = os.getenv("CORS_ORIGINS", "")
+
+    # --------------------------------------------------------------------------
+    # Out-of-app email (report outcome confirmations). When SMTP_HOST/PORT are
+    # unset, messages are composed and stored as PENDING outbox records — the
+    # UI says "queued — no email provider configured", never "sent".
+    # --------------------------------------------------------------------------
+    SMTP_HOST: str = os.getenv("SMTP_HOST", "")
+    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+    SMTP_USER: str = os.getenv("SMTP_USER", "")
+    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
+    SMTP_FROM: str = os.getenv("SMTP_FROM", "")
+    SMTP_SSL: bool = os.getenv("SMTP_SSL", "").lower() in ("1", "true", "yes")
+    SMTP_STARTTLS: bool = os.getenv("SMTP_STARTTLS", "true").lower() in ("1", "true", "yes")
+
+    # --------------------------------------------------------------------------
+    # Legality-declaration lifetime. A listing drops back to PENDING_REVIEW
+    # when its lawful-cargo attestation is older than this many days; the
+    # driver must re-attest and operations must re-approve before it can go
+    # public again.
+    # --------------------------------------------------------------------------
+    DECLARATION_EXPIRY_DAYS: int = int(os.getenv("DECLARATION_EXPIRY_DAYS", "90"))
 
     # These origins are ALWAYS allowed regardless of what CORS_ORIGINS contains.
     # This prevents a misconfigured Railway env var from locking out the frontend.

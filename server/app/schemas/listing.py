@@ -2,6 +2,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict
 
 from app.models.route_listing import RouteStatus
+from app.models.parcel import ListingApproval
 from app.schemas.user import UserOut
 
 
@@ -21,6 +22,11 @@ class RouteListingCreate(BaseModel):
     flat_rate: float | None = None
     description: str | None = None
     contact_phone: str = Field(min_length=6, max_length=15)
+    # Legality declaration: the driver MUST attest lawful cargo to create a
+    # listing. Stored as cargo_declared_at with their identity attached.
+    cargo_declared: bool = Field(default=False)
+    # Optional proof reference (license / permit / waybill number) for ops review
+    proof_ref: str | None = Field(default=None, max_length=120)
 
 
 class RouteListingUpdate(BaseModel):
@@ -40,6 +46,9 @@ class RouteListingUpdate(BaseModel):
     description: str | None = None
     status: RouteStatus | None = None
     contact_phone: str | None = None
+    # Edits of reviewed content require re-attestation of lawful cargo
+    cargo_declared: bool | None = None
+    proof_ref: str | None = Field(default=None, max_length=120)
 
 
 class RouteListingOut(BaseModel):
@@ -60,8 +69,14 @@ class RouteListingOut(BaseModel):
     flat_rate: float | None = None
     description: str | None = None
     status: RouteStatus
+    approval: ListingApproval = ListingApproval.PENDING_REVIEW
+    approval_note: str | None = None
     contact_phone: str | None = None
     created_at: datetime
     driver: UserOut | None = None
+    # Legality declaration + proof review (honest trust signals)
+    cargo_declared_at: datetime | None = None
+    proof_ref: str | None = None
+    proof_verified_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)

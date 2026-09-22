@@ -3,13 +3,35 @@
  * route-listing data. Unsupported Stitch claims (VAHAN/govt verification,
  * "guaranteed fare", fixed savings, nil-damage SLAs) are replaced with
  * neutral Enroute wording per project policy.
+ *
+ * Security UX: the driver badge reflects the REAL operations-review state
+ * (driver.driver_review), the lifecycle strip highlights the customer's
+ * actual booking stage, and a Report action files to POST /api/reports/.
  */
+import { useState } from 'react'
 import { formatDateTime } from '../../utils/format.jsx'
+import { HaulerTrustBadge } from '../../components/TrustBadge.jsx'
+import ReportModal from '../../components/ReportModal.jsx'
 import { etaLabel, shortEta } from './marketplaceData'
 
-export default function HaulerCard({ listing, isSelected, onSelect, onBook }) {
+/** Booking lifecycle stages and which API states count as "reached". */
+const LIFECYCLE_STAGES = [
+  { label: '1. REQUEST', upTo: ['PENDING', 'CONFIRMED', 'IN_TRANSIT', 'COMPLETED'] },
+  { label: '2. REVIEW', upTo: ['CONFIRMED', 'IN_TRANSIT', 'COMPLETED'] },
+  { label: '3. CONFIRM', upTo: ['CONFIRMED', 'IN_TRANSIT', 'COMPLETED'] },
+  { label: '4. PICKUP', upTo: ['IN_TRANSIT', 'COMPLETED'] },
+  { label: '5. TRANSIT', upTo: ['IN_TRANSIT', 'COMPLETED'] },
+  { label: '6. DELIVERED', upTo: ['COMPLETED'] },
+]
+
+export default function HaulerCard({ listing, isSelected, onSelect, onBook, bookingState }) {
   const driverName = listing.driver?.name || 'Verified Hauler'
   const initial = driverName.charAt(0).toUpperCase()
+  const [reportOpen, setReportOpen] = useState(false)
+
+  // Real driver-review state from the embedded driver object (UserOut),
+  // rendered by the shared honest-badge component.
+  const reviewBadgeEl = <HaulerTrustBadge driver={listing.driver} />
 
   return (
     <article
@@ -34,9 +56,7 @@ export default function HaulerCard({ listing, isSelected, onSelect, onBook }) {
               <h3 className="font-headline-sm text-[20px] uppercase text-on-surface font-bold truncate">
                 {driverName}
               </h3>
-              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-label-sm text-[10px] uppercase font-bold border border-emerald-300 flex items-center gap-0.5 shrink-0">
-                <span className="material-symbols-outlined text-[13px]">verified</span> Enroute Operator
-              </span>
+              {reviewBadgeEl}
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-body-sm text-[12px] text-on-surface-variant">
               <span>{formatDateTime(listing.departure_date)}</span>
@@ -101,21 +121,69 @@ export default function HaulerCard({ listing, isSelected, onSelect, onBook }) {
         </div>
       </div>
 
-      {/* Booking lifecycle strip */}
+      {/* Booking lifecycle strip — highlights the customer's REAL stage */}
       <div className="pt-2">
         <div className="flex items-center justify-between text-[11px] font-label-sm text-on-surface-variant uppercase font-bold pb-1">
           <span>Booking Lifecycle</span>
-          <span className="text-tertiary font-bold">Direct Consignment Sync</span>
+          {bookingState ? (
+            <span
+              className={`font-bold ${
+                bookingState === 'REJECTED' || bookingState === 'CANCELLED'
+                  ? 'text-error'
+                  : bookingState === 'COMPLETED'
+                  ? 'text-tertiary'
+                  : 'text-secondary'
+              }`}
+            >
+              Your request: {bookingState.replace('_', ' ')}
+            </span>
+          ) : (
+            <span className="text-tertiary font-bold">Direct Consignment Sync</span>
+          )}
         </div>
         <div className="grid grid-cols-6 gap-1 text-center font-label-sm text-[11px]">
-          <div className="p-1 rounded bg-secondary text-on-secondary font-bold">1. REQUEST</div>
-          <div className="p-1 rounded bg-secondary-fixed text-on-secondary-fixed font-semibold">2. REVIEW</div>
-          <div className="p-1 rounded bg-surface-container text-on-surface-variant">3. CONFIRM</div>
-          <div className="p-1 rounded bg-surface-container text-on-surface-variant">4. PICKUP</div>
-          <div className="p-1 rounded bg-surface-container text-on-surface-variant">5. TRANSIT</div>
-          <div className="p-1 rounded bg-surface-container text-on-surface-variant">6. DELIVERED</div>
+          {LIFECYCLE_STAGES.map((stage, i) => {
+            const reached = bookingState ? stage.upTo.includes(bookingState) : i === 0
+            return (
+              <div
+                key={stage.label}
+                className={`p-1 rounded ${
+                  reached
+                    ? i === 0
+                      ? 'bg-secondary text-on-secondary font-bold'
+                      : 'bg-tertiary text-on-tertiary font-bold'
+                    : 'bg-surface-container text-on-surface-variant'
+                }`}
+              >
+                {stage.label}
+              </div>
+            )
+          })}
         </div>
+        {bookingState === 'PENDING' && (
+          <p className="font-body-sm text-[11px] text-secondary mt-1.5 flex items-center gap-1">
+            <span className="material-symbols-outlined text-[14px]">hourglass_top</span>
+            Waiting for the driver to review your request — contact unlocks on confirmation.
+          </p>
+        )}
       </div>
+
+      {/* Honest legality signals — real recorded actions, never fake claims:
+          the driver's declaration timestamp + operations' recorded proof review */}
+      {listing.cargo_declared_at && (
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-sm text-[10px] uppercase font-bold border bg-surface-container text-on-surface-variant border-outline-variant/40">
+            <span className="material-symbols-outlined text-[13px]">fact_check</span>
+            Legality declaration on file
+          </span>
+          {listing.proof_verified_at && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-label-sm text-[10px] uppercase font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">
+              <span className="material-symbols-outlined text-[13px]">verified</span>
+              Proof reviewed by operations
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Price & CTA footer */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-outline-variant/40 mt-1">
@@ -140,6 +208,18 @@ export default function HaulerCard({ listing, isSelected, onSelect, onBook }) {
             type="button"
             onClick={(e) => {
               e.stopPropagation()
+              setReportOpen(true)
+            }}
+            title="Report a problem with this driver or listing"
+            className="h-10 px-3 rounded-lg border border-outline-variant/40 bg-surface-container-low text-on-surface-variant hover:text-error hover:border-error/50 font-label-md text-[11.5px] uppercase font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <span className="material-symbols-outlined text-[17px]">flag</span>
+            <span className="hidden sm:inline">Report</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
               onBook(listing)
             }}
             className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-headline-sm text-[15px] uppercase tracking-wider flex items-center gap-1.5 shadow-sm active:scale-[0.98] transition-all font-bold cursor-pointer"
@@ -148,6 +228,17 @@ export default function HaulerCard({ listing, isSelected, onSelect, onBook }) {
           </button>
         </div>
       </div>
+
+      {reportOpen && (
+        <ReportModal
+          targetName={listing.driver?.name || 'driver'}
+          contextLine={`${listing.origin.split(',')[0]} → ${listing.destination.split(',')[0]}`}
+          reportedUserId={listing.driver_id}
+          routeId={listing.id}
+          onClose={() => setReportOpen(false)}
+          onReported={() => setReportOpen(false)}
+        />
+      )}
     </article>
   )
 }

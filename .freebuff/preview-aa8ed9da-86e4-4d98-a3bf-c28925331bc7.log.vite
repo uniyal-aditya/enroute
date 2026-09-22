@@ -1,0 +1,25 @@
+
+> enroute-client@1.0.0 dev
+> vite
+
+
+  [32m[1mVITE[22m v5.4.21[39m  [2mready in [0m[1m564[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5173[22m/[39m
+[2m  [32m➜[39m  [1mNetwork[22m[2m: use [22m[1m--host[22m[2m to expose[22m
+[2m8:28:42 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/customer/BookingModal.jsx, /src/index.css[22m
+[2m8:28:58 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/driver/DriverTabs.jsx, /src/index.css[22m
+[2m8:29:21 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/driver/DriverTabs.jsx, /src/index.css[22m
+[2m8:29:50 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/MyBookings.jsx, /src/index.css[22m
+[2m8:59:30 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/AdminPanel.jsx, /src/index.css[22m
+[2m9:00:00 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/AdminPanel.jsx, /src/index.css[22m
+[2m9:33:43 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/MyBookings.jsx, /src/index.css[22m
+[2m9:34:04 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/MyBookings.jsx, /src/index.css[22m
+[2m9:34:32 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/MyBookings.jsx, /src/index.css[22m
+[2m9:35:09 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/AdminPanel.jsx, /src/index.css[22m
+[2m9:47:35 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/MyBookings.jsx, /src/index.css[22m
+[2m9:57:12 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/MyBookings.jsx, /src/index.css[22m
+[2m10:14:56 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/DriverDashboard.jsx, /src/index.css[22m
+[2m10:15:55 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/DriverDashboard.jsx, /src/index.css[22m
+[2m10:16:30 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/driver/DriverHeader.jsx, /src/index.css[22m
+[2m10:17:10 pm[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/pages/DriverDashboard.jsx, /src/index.css[22m

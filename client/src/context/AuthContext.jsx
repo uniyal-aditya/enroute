@@ -38,6 +38,9 @@ export function AuthProvider({ children }) {
     refreshUser().finally(() => setLoading(false))
   }, [refreshUser])
 
+  // ------------------------------------------------------------------
+  // Email + password
+  // ------------------------------------------------------------------
   const login = async (email, password) => {
     const cleanEmail = email.trim().toLowerCase()
     try {
@@ -59,28 +62,73 @@ export function AuthProvider({ children }) {
         setToken(res.data.access_token)
         setUser(res.data.user)
       }
-      toast.success('Account created successfully!')
+      toast.success('Account created — tell us how you will use Enroute.')
       return res.data.user
     } catch (err) {
       throw new Error(getApiError(err, 'Could not create account'))
     }
   }
 
-  const googleLogin = async (idToken, { role = 'CUSTOMER', phone = '', truckType = '', truckCapacity = '' } = {}) => {
+  // ------------------------------------------------------------------
+  // Mobile + OTP
+  // ------------------------------------------------------------------
+  const requestOtp = async (phone) => {
     try {
-      const res = await api.post('/auth/google', {
-        id_token: idToken,
-        role,
-        phone: phone || undefined,
-        truck_type: truckType || undefined,
-        truck_capacity: truckCapacity || undefined,
-      })
+      const res = await api.post('/auth/otp/request', { phone })
+      if (res.data.dev_code) {
+        toast(`DEV MODE code: ${res.data.dev_code}`, { icon: '🧪', duration: 12000 })
+      }
+      return res.data
+    } catch (err) {
+      throw new Error(getApiError(err, 'Could not send the code'))
+    }
+  }
+
+  const verifyOtp = async (phone, code) => {
+    try {
+      const res = await api.post('/auth/otp/verify', { phone, code })
+      if (res.data.access_token) setToken(res.data.access_token)
+      const currentUser = res.data.user || (await refreshUser())
+      setUser(currentUser)
+      toast.success(`Welcome, ${currentUser?.name || 'User'}!`)
+      return currentUser
+    } catch (err) {
+      throw new Error(getApiError(err, 'Could not verify the code'))
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Google Sign-In
+  // ------------------------------------------------------------------
+  const googleLogin = async (idToken) => {
+    try {
+      const res = await api.post('/auth/google', { id_token: idToken })
       if (res.data.access_token) setToken(res.data.access_token)
       const currentUser = res.data.user || (await refreshUser())
       setUser(currentUser)
       return currentUser
     } catch (err) {
       throw new Error(getApiError(err, 'Google sign-in failed'))
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Post-auth role selection ("How will you use Enroute?")
+  // ------------------------------------------------------------------
+  const completeRoleSetup = async (role, extras = {}) => {
+    try {
+      const res = await api.post('/auth/role-setup', { role, ...extras })
+      if (res.data.access_token) setToken(res.data.access_token)
+      const currentUser = res.data.user || (await refreshUser())
+      setUser(currentUser)
+      if (role === 'DRIVER') {
+        toast('Driver account submitted for Enroute operations review.', { icon: '⏳' })
+      } else {
+        toast.success('You are all set — happy shipping!')
+      }
+      return currentUser
+    } catch (err) {
+      throw new Error(getApiError(err, 'Could not complete role setup'))
     }
   }
 
@@ -109,13 +157,22 @@ export function AuthProvider({ children }) {
         googleEnabled,
         login,
         register,
+        requestOtp,
+        verifyOtp,
         googleLogin,
+        completeRoleSetup,
         updateProfile,
         refreshUser,
         logout,
         isAuthenticated: !!user,
         isDriver: user?.role === 'DRIVER',
         isCustomer: user?.role === 'CUSTOMER',
+        isAdmin: user?.role === 'ADMIN',
+        needsRoleSetup:
+          !!user && !user.role_setup_completed && user.role !== 'ADMIN',
+        accountStatus: user?.account_status || null,
+        isSuspended:
+          user?.account_status === 'SUSPENDED' || user?.account_status === 'DISABLED',
       }}
     >
       {children}
